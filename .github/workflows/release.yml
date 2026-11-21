@@ -188,9 +188,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      contents: read
+      contents: write
       packages: read   # tribalfs' Maven packages
-      contents: write  # NarceOS: the APK goes to a pre-release too
     outputs:
       file: ${{ steps.apk.outputs.file }}
       sha256: ${{ steps.apk.outputs.sha256 }}
