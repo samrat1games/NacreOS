@@ -147,14 +147,29 @@ class NarceActivity : AppCompatActivity() {
         val touch = sh("grep -i -m1 -E 'Name=.*(touch|fts|sec)' /proc/bus/input/devices").substringAfter("Name=").trim('"', ' ')
         val wifi = sh("grep -m1 -E 'DRIVER|MODALIAS' /sys/class/net/wlan0/device/uevent 2>/dev/null")
         val gpu = sh("ls /sys/class/kgsl 2>/dev/null; ls -d /sys/class/misc/mali0 2>/dev/null").lines().firstOrNull { it.isNotBlank() }
-        val supported = soc.contains("SM8650", true) || android.os.Build.MODEL.startsWith("SM-S928")
+        val model = android.os.Build.MODEL
+        // runtime/bridges/hw/host_device.c's table (docs/hardware.md 7h): one line per known host.
+        data class Known(val match: Boolean, val label: String, val note: String)
+        val known = listOf(
+            Known(model.startsWith("SM-S928") || soc.contains("SM8650", true), "Galaxy S24 Ultra (SM8650)", "the home device: today's behaviour, byte for byte"),
+            Known(model.startsWith("SM-S938") || soc.contains("SM8750", true), "Galaxy S25 Ultra (SM8750)", "same drm2kgsl GPU family; most bridge node names unverified"),
+            Known(model.startsWith("SM-S931"), "Galaxy S25 (SM8750)", "same as the S25 Ultra, plus a panel-size fallback"),
+            Known(model.startsWith("SM-S948") || soc.contains("SM8850", true), "Galaxy S26 Ultra (SM8850)", "a brightness-cap default; otherwise unverified"),
+            Known(model.startsWith("SM-A566") || soc.contains("s5e8855", true), "Galaxy A56 (Exynos 1580)", "no KGSL (Mali/Xclipse): the GPU path falls back to 2D"),
+            Known(model.startsWith("SM-X800") || model.startsWith("SM-X806") || soc.contains("SM8450", true), "Galaxy Tab S8+ (SM8450)",
+                "same Adreno/KGSL family as the S24 Ultra, so the GPU default is left as-is; nothing here has run on this tablet yet"),
+        )
+        val match = known.firstOrNull { it.match }
         fun r(a: String, b: String) = row("•", a, b.ifEmpty { "not found" }) {}
         card(
             r("Model", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"),
             r("SoC", soc), r("Touch panel", touch), r("Wi-Fi", wifi), r("GPU", gpu ?: ""),
         )
-        footer(if (supported) "Matches the runtime's build (SM8650, Galaxy S24 Ultra)."
-            else "Not the S24 Ultra's SoC: the kernel, display, touch, GPU and Wi-Fi drivers are not written for this phone, so iOS will not boot. Detection only.")
+        footer(when {
+            match == null -> "Not in the runtime's device table: the kernel runs the same on any ARM64 phone, but every driver, GPU and CPU default here is untested on this SoC, so iOS most likely will not boot."
+            match.label.startsWith("Galaxy S24") -> "Matches the runtime's build (${match.label}): ${match.note}."
+            else -> "Recognized as ${match.label}: ${match.note}. Not the home device — try Start iOS to see; xnuhost.log on the phone (oneios-tool ioslog) says what fails first."
+        })
     }
 
     private fun choice(title: String, sub: String, on: Boolean, pick: () -> Unit) = LinearLayout(this).apply {
