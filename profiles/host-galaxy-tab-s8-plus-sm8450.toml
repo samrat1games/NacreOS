@@ -1,0 +1,48 @@
+# Host profile for OneiOS on Galaxy Tab S8+ (Snapdragon 8 Gen 1). Not Apple's IPSW profile.
+# A record for the port docs; no code reads it. What xnuhost does differently on this tablet comes from its row in
+# runtime/bridges/hw/host_device.c (galaxy-tab-s8-plus, the source of truth: docs/hardware.md 7h). The guest image
+# stays profiles/ios-27.0.1-iPhone18,2.toml. Requested by a Tab S8+ owner with temp root (locked bootloader): no
+# bootloader unlock is needed by this project at all (docs/architecture.md "What it is not": no hypervisor, no
+# Gunyah, no bootloader unlock — xnuhost runs the guest kernel natively at EL0 under a signal handler, root only).
+# Nothing here has run on a Tab S8+: this is a first attempt, not a verified port.
+
+[host]
+label = "Galaxy Tab S8+"
+model_prefix = "SM-X800/X806"  # Wi-Fi / 5G; the Ultra and FE variants are different tablets, not matched here
+codename = "unverified"        # [U]: not matched in host_device.c, SoC/platform only
+soc = "SM8450"
+platform = "taro"  # Qualcomm's own codename for SM8450 (as "pineapple" is SM8650's, "sun" is SM8750's); [I]
+oneos_profile_id = "tab-s8-plus-8450"
+form = "tablet"
+
+[cpu]
+# Snapdragon 8 Gen 1: 1x Cortex-X2 + 3x Cortex-A710 + 4x Cortex-A510. The CPU bridge (runtime/bridges/cpu)
+# classifies lowest-capacity CPUs as E, rest as P from sysfs cpu_capacity, so no table entry is needed for this.
+nvcpu_default = 8
+note = "Unverified; re-read sysfs on the tablet, do not assume the S24 Ultra's topology."
+
+[gpu]
+chip_name = "Adreno 730"
+kgsl_device = "/dev/kgsl-3d0"
+path = "virtio-gpu 3D -> drm2kgsl -> KGSL (same stack as the S24 Ultra's Adreno 750)"
+status = "unverified_on_sm8450"
+note = "Same KGSL family as the S24 Ultra (unlike the A56's Mali/Xclipse, which needs gpu=2d): the GPU default is\
+  left as drm2kgsl here. drm2kgsl's context version and register layout were written against Adreno 750 and may\
+  need adjusting for 730; this is the first thing to check if the GPU bridge fails to open or renders garbage."
+
+[display]
+# Base Tab S8+: 2800x1752 LTPS, 120 Hz. The +5G/Ultra variants' panels differ and are not this entry.
+native_resolution = "2800x1752@120"
+oneios_display = "oneios-display + surfaceflinger layer"
+
+[switch]
+stage = "/data/local/tmp/oneios"
+session_abi = 1
+
+[root]
+# The owner has temporary (semi-)root from an exploit, locked bootloader, no KernelSU/Magisk install. xnuhost
+# itself does not need an unlocked bootloader or a persistent root method (docs/architecture.md): it needs root's
+# privileges (opening /dev/kgsl-3d0, evdev nodes, installing its signal handler, raw sockets for the net bridge)
+# for the life of one session. Re-root after every reboot, then run Start iOS again; nothing here assumes the
+# root survives a reboot.
+mode = "temporary"

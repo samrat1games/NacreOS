@@ -60,6 +60,16 @@ static const br_host_device table[] = {
   { .name = "galaxy-a56", .label = "Galaxy A56 (SM-A566, Exynos 1580)",
     .models = { "SM-A566" }, .devices = { "a56x" }, .socs = { "s5e8855" }, .platforms = { "s5e8855" },
     .config = { "gpu=2d", "panel-fallback=1080x2340@120" } },
+  // NarceOS, requested by a Tab S8+ owner (temp root, locked bootloader: no bootloader unlock is needed here, see
+  // docs/architecture.md "What it is not"). [I] SM-X800 (Wi-Fi) / SM-X806 (5G); platform taro [I] (Qualcomm's own
+  // name for SM8450, as "sun" is SM8750's and "pineapple" is SM8650's); codename not matched (unverified). Adreno
+  // 730 is the same KGSL family as the S24 Ultra's 750, so the GPU default stays drm2kgsl (no gpu=2d, unlike the
+  // A56's Mali/Xclipse); panel-fallback assumes the base Tab S8+'s 2800x1752@120 LTPS panel (not the +5G/Ultra
+  // variants' own panels). Everything else (CPU topology, touch, Bluetooth, battery and thermal node names) is
+  // [U]: nothing here has run on this tablet. A first boot attempt is the only way to learn the rest.
+  { .name = "galaxy-tab-s8-plus", .label = "Galaxy Tab S8+ (SM-X800/X806, SM8450)",
+    .models = { "SM-X800", "SM-X806" }, .devices = {}, .socs = { "SM8450" }, .platforms = { "taro" },
+    .config = { "panel-fallback=2800x1752@120" } },
 };
 
 const br_host_device *br_host_table(unsigned *count)

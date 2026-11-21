@@ -73,6 +73,16 @@ pub const TABLE: &[HostDevice] = &[
         config: &["gpu=2d", "panel-fallback=1080x2340@120"],
         env: &[],
     },
+    HostDevice {
+        name: "galaxy-tab-s8-plus",
+        label: "Galaxy Tab S8+ (SM-X800/X806, SM8450)",
+        models: &["SM-X800", "SM-X806"],
+        devices: &[],
+        socs: &["SM8450"],
+        platforms: &["taro"],
+        config: &["panel-fallback=2800x1752@120"],
+        env: &[],
+    },
 ];
 
 /// What was read (an empty string: not there).
@@ -203,6 +213,7 @@ mod tests {
         assert_eq!(name(&facts("SM-S931B", "pa1q", "sun", "SM8750")), "galaxy-s25");
         assert_eq!(name(&facts("SM-S948B", "", "", "SM8850")), "galaxy-s26-ultra");
         assert_eq!(name(&facts("SM-A566E", "a56x", "s5e8855", "s5e8855")), "galaxy-a56");
+        assert_eq!(name(&facts("SM-X806B", "", "taro", "SM8450")), "galaxy-tab-s8-plus");
         assert_eq!(name(&facts("", "pa1q", "", "")), "galaxy-s25");
         assert_eq!(name(&facts("SM-S921B", "e1q", "pineapple", "SM8650")), "galaxy-s24-ultra");
         assert_eq!(name(&facts("", "", "SUN", "")), "galaxy-s25-ultra");
