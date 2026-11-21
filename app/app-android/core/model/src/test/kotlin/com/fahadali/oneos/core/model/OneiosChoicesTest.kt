@@ -39,4 +39,11 @@ class OneiosChoicesTest {
         assertFalse(OneiosChoices.valid(OneiosChoices.Selection(stores = setOf("sileo", "zebra"))))
         assertTrue(OneiosChoices.Selection().tweakArgs().isEmpty())
     }
+
+    @Test fun ipswPathOfSharedStorageOnly() {
+        assertEquals("/sdcard/Download/a b.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa%20b.ipsw"))
+        assertEquals("/sdcard/Download/x.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary:Download/x.ipsw"))
+        org.junit.Assert.assertNull(OneiosChoices.pathOf("content://com.android.providers.downloads.documents/document/12"))
+        org.junit.Assert.assertNull(OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary:../x"))
+    }
 }

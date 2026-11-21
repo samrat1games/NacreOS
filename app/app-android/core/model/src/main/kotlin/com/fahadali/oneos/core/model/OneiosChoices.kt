@@ -36,6 +36,21 @@ object OneiosChoices {
     @Volatile
     var active: Selection = Selection()
 
+    /** The owner's own IPSW as an absolute path root can read (the tool's `source`); null: the tool fetches from Apple. */
+    @Volatile
+    var ipswPath: String? = null
+
+    /**
+     * The file path of a picked document on shared storage: `content://com.android.externalstorage.documents/document/primary:Download/x.ipsw`
+     * is `/sdcard/Download/x.ipsw`. Null for any other provider (a cloud drive, the Downloads provider): the file
+     * must be copied to internal storage first, because root reads paths, not content URIs.
+     */
+    fun pathOf(uri: String): String? {
+        val m = Regex("^content://com\\.android\\.externalstorage\\.documents/(?:tree/[^/]+/)?document/primary(?::|%3A)(.+)$").find(uri) ?: return null
+        val rel = java.net.URLDecoder.decode(m.groupValues[1], "UTF-8")
+        return if (rel.contains("..")) null else "/sdcard/$rel"
+    }
+
     /** [id] switched on or off. Switching one on turns off what it conflicts with; turning off "ipad" turns off what needs it. */
     fun toggle(features: Set<String>, id: String, on: Boolean): Set<String> {
         val f = Feature.entries.firstOrNull { it.id == id } ?: return features

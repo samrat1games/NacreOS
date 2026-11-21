@@ -35,7 +35,12 @@ class NarceActivity : AppCompatActivity() {
             val name = contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
             }
-            prefs.edit().putString("ipsw_uri", uri.toString()).putString("ipsw_name", name).apply()
+            val path = OneiosChoices.pathOf(uri.toString())
+            if (path == null) {
+                android.widget.Toast.makeText(this, "Pick the file from internal storage (Download, Documents): root cannot read other places.", android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                prefs.edit().putString("ipsw_path", path).putString("ipsw_name", name ?: path.substringAfterLast('/')).apply()
+            }
             render()
         }
     }
@@ -69,6 +74,7 @@ class NarceActivity : AppCompatActivity() {
     private fun render() {
         column.removeAllViews()
         OneiosChoices.active = selection()
+        OneiosChoices.ipswPath = prefs.getString("ipsw_path", null)
         when (screen()) {
             "features" -> features()
             "ipsw" -> ipsw()
@@ -81,7 +87,7 @@ class NarceActivity : AppCompatActivity() {
         header("NarceOS", "Choose what to do with iOS 27 on this phone.")
         card(
             row("▶", "Start iOS", "Switch to iOS 27 and come back to Android the same way") {
-                startActivity(OneiosActivity.intent(this))
+                start()
             },
             row("⬇", "Choose IPSW", "Pick Apple's iOS 27 IPSW and the installers (TrollStore, Sileo, Zebra)") { open("ipsw") },
             row("⚙", "Features", "MobileGestalt: iPad mode, Dynamic Island, Always-On, Stage Manager") { open("features") },
@@ -122,11 +128,28 @@ class NarceActivity : AppCompatActivity() {
         header("Root mode", "How NarceOS uses root.")
         val temp = prefs.getBoolean("temp_root", false)
         card(
-            toggle("Temporary root", "Root only until the phone reboots; nothing permanent is kept. Re-grant it after a restart, from a PC.", temp) {
+            toggle("Temporary root", "Root that lasts until the phone reboots. Start iOS checks that root is still there and says so if it is gone.", temp) {
                 prefs.edit().putBoolean("temp_root", it).apply(); render()
             },
         )
-        footer(if (temp) "Temporary: the app asks for root again after every reboot." else "Permanent: KernelSU or Magisk keeps root across reboots.")
+        footer(if (temp) "Temporary: after every reboot, get root again before Start iOS." else "Permanent: KernelSU or Magisk keeps root across reboots.")
+    }
+
+    /** Start iOS: with temporary root, root must still be there (it ends at a reboot); then iOS 27's own page. */
+    private fun start() {
+        if (!prefs.getBoolean("temp_root", false)) return startActivity(OneiosActivity.intent(this))
+        Thread {
+            val ok = runCatching {
+                val p = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
+                p.inputStream.bufferedReader().readText().trim() == "0" && p.waitFor() == 0
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (ok) startActivity(OneiosActivity.intent(this))
+                else androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Root is gone")
+                    .setMessage("Temporary root ends at a reboot. Get root again on this phone (the way you did the first time), then press Start iOS.")
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+        }.start()
     }
 
     private fun open(screen: String) = startActivity(Intent(this, NarceActivity::class.java).putExtra(SCREEN, screen))

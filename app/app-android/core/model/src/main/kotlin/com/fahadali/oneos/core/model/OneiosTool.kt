@@ -113,6 +113,8 @@ object OneiosTool {
         // The owner's Features and Choose IPA choices (OneiosChoices): `--feature NAME`, `--store NAME`. Only sent
         // when something was chosen, so the default request is the one it always was.
         if (tweakArgs.isNotEmpty()) put("tweak_args", tweakArgs)
+        // The owner's own IPSW (Choose IPSW): the tool reads it instead of fetching from Apple.
+        OneiosChoices.ipswPath?.let { put("source", it) }
     }
 
     /**

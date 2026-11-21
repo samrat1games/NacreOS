@@ -12,6 +12,7 @@ import com.fahadali.oneos.R
 import com.fahadali.oneos.core.model.OneiosFix
 import com.fahadali.oneos.core.model.OneiosKind
 import com.fahadali.oneos.core.model.OneiosPlain
+import com.fahadali.oneos.core.model.OneiosChoices
 import com.fahadali.oneos.core.model.OneiosTool
 import com.fahadali.oneos.core.model.Units
 import com.fahadali.oneos.core.root.OneiosFlow
@@ -151,7 +152,13 @@ internal object OneiosActions {
             }
         }
         val d = AlertDialog.Builder(a).setTitle(R.string.oneios_make_image).setMessage(text)
-            .setPositiveButton(R.string.oneios_make_image_start) { _, _ -> OneiosToolActivity.start(a, OneiosToolJob.Flow.MAKE_IMAGE) }
+            .setPositiveButton(R.string.oneios_make_image_start) { _, _ ->
+                // NarceOS's choices (Features, installers, own IPSW) are read from their preferences at the start.
+                val np = a.getSharedPreferences("narce", android.content.Context.MODE_PRIVATE)
+                OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), np.getStringSet("stores", emptySet()).orEmpty())
+                OneiosChoices.ipswPath = np.getString("ipsw_path", null)
+                OneiosToolActivity.start(a, OneiosToolJob.Flow.MAKE_IMAGE)
+            }
             .setNegativeButton(android.R.string.cancel, null)
         if (picker != null) d.setNeutralButton(R.string.oneios_image_choose) { _, _ -> picker.pick(OneiosKind.IMAGE) }
         d.show()
