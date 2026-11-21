@@ -58,6 +58,12 @@ pub struct ApplyArgs {
     /// the UI scale: 3 (default, 480x1040 points) or 2 (720x1560 points), at the panel's full resolution either way
     #[arg(long, value_parser = clap::value_parser!(i64).range(2..=3))]
     pub scale: Option<i64>,
+    /// a MobileGestalt feature overlay: ipad, dynamic-island, always-on-display, stage-manager (repeatable)
+    #[arg(long = "feature", value_name = "NAME")]
+    pub feature: Vec<String>,
+    /// an installer for the image: trollstore, sileo, zebra (repeatable; two at most, Sileo and Zebra not together)
+    #[arg(long = "store", value_name = "NAME")]
+    pub store: Vec<String>,
     /// the build number, where SystemVersion.plist has none
     #[arg(long)]
     pub build: Option<String>,
@@ -120,6 +126,8 @@ impl ApplyArgs {
             rw: self.layout == "rw",
             config: self.policy.config.clone(),
             scale: self.scale,
+            features: self.feature.clone(),
+            stores: self.store.clone(),
             options: Options {
                 build: self.build.clone(),
                 any_version: self.any_version,

@@ -1,0 +1,26 @@
+# Feature "ipad" (the app's Features > iPad mode): the guest answers MobileGestalt as an iPad, so SpringBoard builds
+# the iPad interface (Dock, multitasking, split view) on the panel it gets. Meant for tablets; allowed on any panel.
+# Marks as in device-iphone18,2.toml: [F] from a source, [I] inferred, [U] unknown. NOT verified in a running guest.
+[meta]
+title = "iPad mode"
+conflicts = ["dynamic-island"]
+
+[device]
+product = "iPad16,5"            # [I] iPad Pro 13-inch (M4) Wi-Fi + Cellular; only the name MobileGestalt reports
+device_class = "iPad"           # [F] MobileGestalt DeviceClass; SpringBoard's idiom follows it (oneios-mg.c header)
+# board, target_type, chip_id and board_id stay the iPhone profile's: the jetsam properties file is named after
+# target_type (com.apple.jetsamproperties.<target_type>.plist) and the image has only that one [I].
+
+[adt.root]
+model = "iPad16,5"              # [I]
+
+[adt.product]
+"artwork-device-idiom" = "pad"  # [F] UniXNU docs/guide/mobilegestalt.md: the idiom MobileGestalt answers
+"artwork-device-subtype" = 2752 # [I] the iPad artwork set for a 13-inch panel (long side in points x 2)
+
+[adt.buttons]
+"home-button-type" = 2          # [F] no Home button: swipe-up home, as on this iPad Pro
+
+[mobilegestalt.expect]
+DeviceClass = "iPad"
+ProductType = "iPad16,5"

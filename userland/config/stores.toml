@@ -1,0 +1,20 @@
+# The package managers / installers the image can carry (the app's Choose IPA > Installers).
+# Rules the app and `roottweak apply --store` both enforce:
+#   - at most two are chosen;
+#   - trollstore can always be chosen;
+#   - sileo and zebra exclude each other (one of them at most), they are two ways to get the same tweaks.
+# Their IPAs are never in git: put them in inputs/stores/<id>.ipa (or choose the file in the app).
+[trollstore]
+title = "TrollStore"
+always = true
+ipa = "inputs/stores/trollstore.ipa"
+
+[sileo]
+title = "Sileo"
+exclusive_with = ["zebra"]
+ipa = "inputs/stores/sileo.ipa"
+
+[zebra]
+title = "Zebra"
+exclusive_with = ["sileo"]
+ipa = "inputs/stores/zebra.ipa"

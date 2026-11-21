@@ -1,0 +1,8 @@
+# Feature "always-on-display": ask MobileGestalt to answer that the panel supports the always-on lock screen.
+# [U] The key name below is the one the Cowabunga-style MobileGestalt tweaks use for it; whether this iOS build
+# reads it from the device tree is not verified, and the panel's own low-power mode is the host's (not iOS's).
+[meta]
+title = "Always-On Display"
+
+[adt.product]
+"supports-always-on-display" = 1   # [U]

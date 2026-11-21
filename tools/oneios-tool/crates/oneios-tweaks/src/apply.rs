@@ -31,6 +31,10 @@ pub struct Apply {
     pub config: Option<PathBuf>,
     /// the UI scale, 2 or 3 (None: the profile's)
     pub scale: Option<i64>,
+    /// MobileGestalt feature overlays (config::FEATURES), merged over the device profile
+    pub features: Vec<String>,
+    /// installers chosen for the image (config::STORES); written to overlay/userland/oneios-features.conf
+    pub stores: Vec<String>,
     pub options: Options,
 }
 
@@ -82,7 +86,8 @@ pub fn apply(a: &Apply) -> Result<Applied> {
             }
         }
     }
-    let device = config::device(a.config.as_deref(), a.scale)?;
+    config::check_stores(&a.stores)?;
+    let device = config::device_with(a.config.as_deref(), a.scale, &a.features)?;
     let daemons = config::daemons(a.config.as_deref())?;
     let prefs = config::prefs(a.config.as_deref())?;
     let mut cx = Context::new(root, data, a.rw, device, daemons, prefs, a.options.clone(), m);
@@ -149,6 +154,16 @@ pub fn apply(a: &Apply) -> Result<Applied> {
         conf.push_str("text-fixup=dyld_shared_cache_arm64.03,15e4684,e8279f1a,28008052\n");
     }
     write_file(&a.out.join("xnuhost.conf"), conf.as_bytes())?;
+    // What the user chose in the app (Features, Choose IPA): only written when something was chosen, so an image
+    // made without choices is byte for byte what it was. The guest's first start reads it (docs/userland.md).
+    if !a.features.is_empty() || !a.stores.is_empty() {
+        let features = format!(
+            "# written by roottweak: the choices this image was made with (the app's Features and Choose IPA)\nfeatures={}\nstores={}\n",
+            a.features.join(","),
+            a.stores.join(",")
+        );
+        write_file(&a.out.join("oneios-features.conf"), features.as_bytes())?;
+    }
     write_file(&a.out.join("report.txt"), report.as_bytes())?;
     print!("{report}");
     let off = cx

@@ -102,11 +102,6 @@ jobs:
           key: ci-cargo-${{ runner.os }}-rust-stable-${{ hashFiles('tools/oneios-tool/**/Cargo.lock') }}
           restore-keys: |
             ci-cargo-${{ runner.os }}-rust-stable-
-      - name: The fork's tree is not in this checkout (app/ stays an empty submodule folder)
-        run: |
-          set -euo pipefail
-          [ "$(git ls-files -s app | cut -d' ' -f1)" = 160000 ] || { echo "::error::app is not a submodule"; exit 1; }
-          [ -z "$(ls -A app 2>/dev/null)" ] || { echo "::error::app/ has files: the runtime job must not check out the fork"; exit 1; }
       - name: No firmware or large binaries in git
         run: .github/scripts/check-tracked-files.sh
       - name: Script syntax
@@ -133,7 +128,7 @@ jobs:
           kernel/tests/host.sh
           # Other areas: any executable tests/host.sh below the repository runs here (git ls-files does not
           # enter the submodule app/).
-          for t in $(git ls-files '*/tests/host.sh' | grep -v '^kernel/'); do echo "== $t"; "$t"; done
+          for t in $(git ls-files '*/tests/host.sh' | grep -v '^kernel/' | grep -v '^app/'); do echo "== $t"; "$t"; done
       - name: Kernel from the kernel release, when one is pinned
         # kernel/release-kernel.txt (optional): "KERNEL_TAG SHA256" of an xnu-<build id>.tar.zst that
         # kernel/publish.sh uploaded from a build machine. The package step checks its build record again.
@@ -206,16 +201,11 @@ jobs:
       signed_with: ${{ steps.apk.outputs.signed_with }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: The fork at the head of its branch (app/)
+      - name: The app is vendored in app/ (NarceOS: no submodule)
         id: fork
         run: |
           set -euo pipefail
-          git submodule update --init --remote app
-          branch=$(git config -f .gitmodules submodule.app.branch)
-          commit=$(git -C app rev-parse HEAD)
-          pinned=$(git ls-tree HEAD app | awk '{print $3}')
-          echo "app/: $(git config -f .gitmodules submodule.app.url) branch $branch at $commit (recorded in OneiOS: $pinned)"
-          { echo "branch=$branch"; echo "commit=$commit"; } >> "$GITHUB_OUTPUT"
+          { echo "branch=main"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
       - name: Which token reads tribalfs' packages
         env:
           RUN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -321,8 +311,7 @@ jobs:
       - name: The fork at the head of its branch (app/)
         run: |
           set -euo pipefail
-          git submodule update --init --remote app
-          echo "app/: branch $(git config -f .gitmodules submodule.app.branch) at $(git -C app rev-parse HEAD)"
+          echo "app/: vendored at $(git rev-parse HEAD)"
       - name: Which token reads tribalfs' packages
         env:
           RUN_TOKEN: ${{ secrets.GITHUB_TOKEN }}

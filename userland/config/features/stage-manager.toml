@@ -1,0 +1,7 @@
+# Feature "stage-manager": Stage Manager windows. iPad only, so it needs "ipad" (the tool refuses it without).
+[meta]
+title = "Stage Manager"
+requires = ["ipad"]
+
+[adt.product]
+"supports-stage-manager" = 1       # [U] key name inferred from the iPad capability keys; not verified

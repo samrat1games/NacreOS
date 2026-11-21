@@ -16,6 +16,16 @@ const PREFS: &str = include_str!("../../../../../userland/config/prefs.toml");
 pub const DEVICE_NAME: &str = "device-iphone18,2.toml";
 pub const SCALES: [i64; 2] = [2, 3];
 
+/// The feature overlays (userland/config/features/NAME.toml), built in like the three files above.
+const FEATURES: [(&str, &str); 4] = [
+    ("ipad", include_str!("../../../../../userland/config/features/ipad.toml")),
+    ("dynamic-island", include_str!("../../../../../userland/config/features/dynamic-island.toml")),
+    ("always-on-display", include_str!("../../../../../userland/config/features/always-on-display.toml")),
+    ("stage-manager", include_str!("../../../../../userland/config/features/stage-manager.toml")),
+];
+/// The installers the image can carry (userland/config/stores.toml): TrollStore always, Sileo or Zebra, two at most.
+pub const STORES: [&str; 3] = ["trollstore", "sileo", "zebra"];
+
 fn text(name: &str, dir: Option<&Path>, built_in: &str) -> Result<String> {
     match dir {
         Some(d) => {
@@ -55,18 +65,98 @@ pub fn to_plist(v: &toml::Value) -> Result<P> {
     })
 }
 
+/// Deep merge: tables are merged key by key, any other value of `over` replaces `base`'s.
+fn merge(base: &mut toml::Table, over: &toml::Table) {
+    for (k, v) in over {
+        match (base.get_mut(k), v) {
+            (Some(toml::Value::Table(b)), toml::Value::Table(o)) => merge(b, o),
+            _ => {
+                base.insert(k.clone(), v.clone());
+            }
+        }
+    }
+}
+
+fn feature_table(name: &str, dir: Option<&Path>) -> Result<toml::Table> {
+    let Some((_, built_in)) = FEATURES.iter().find(|(n, _)| *n == name) else {
+        let known: Vec<&str> = FEATURES.iter().map(|(n, _)| *n).collect();
+        bail!(Refused(format!("unknown feature {name:?}; the features are {}", known.join(", "))));
+    };
+    table(&format!("features/{name}.toml"), dir, built_in)
+}
+
+/// The features must not contradict each other: `conflicts` and `requires` of each overlay's [meta].
+pub fn check_features(features: &[String], dir: Option<&Path>) -> Result<()> {
+    for name in features {
+        let t = feature_table(name, dir)?;
+        let list = |key: &str| -> Vec<String> {
+            t.get("meta")
+                .and_then(|m| m.get(key))
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                .unwrap_or_default()
+        };
+        for other in list("conflicts") {
+            if features.contains(&other) {
+                bail!(Refused(format!("feature {name} cannot be combined with {other}")));
+            }
+        }
+        for need in list("requires") {
+            if !features.contains(&need) {
+                bail!(Refused(format!("feature {name} needs feature {need}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The installers chosen for the image: TrollStore can always be chosen; Sileo and Zebra exclude each other;
+/// two at most (the app's Choose IPA screen applies the same rules).
+pub fn check_stores(stores: &[String]) -> Result<()> {
+    for s in stores {
+        if !STORES.contains(&s.as_str()) {
+            bail!(Refused(format!("unknown installer {s:?}; the installers are {}", STORES.join(", "))));
+        }
+    }
+    let mut seen = HashSet::new();
+    if !stores.iter().all(|s| seen.insert(s)) {
+        bail!(Refused("an installer is named twice".to_string()));
+    }
+    if stores.iter().any(|s| s == "sileo") && stores.iter().any(|s| s == "zebra") {
+        bail!(Refused("Sileo and Zebra exclude each other: choose one of them".to_string()));
+    }
+    if stores.len() > 2 {
+        bail!(Refused(format!("at most two installers, not {}", stores.len())));
+    }
+    Ok(())
+}
+
 /// The device profile. `scale` (2 or 3) replaces the profile's UI scale in every place that states it.
 pub fn device(dir: Option<&Path>, scale: Option<i64>) -> Result<Value> {
+    device_with(dir, scale, &[])
+}
+
+/// [device], with the overlays of `features` merged over the profile (in the order given) before anything is
+/// derived from it. With no feature this is exactly the profile, so an image without features is unchanged.
+pub fn device_with(dir: Option<&Path>, scale: Option<i64>, features: &[String]) -> Result<Value> {
     let name = DEVICE_NAME;
-    let mut d = to_value(&toml::Value::Table(table(name, dir, DEVICE)?))?;
+    check_features(features, dir)?;
+    let mut base = table(name, dir, DEVICE)?;
+    for f in features {
+        let mut over = feature_table(f, dir)?;
+        over.remove("meta");
+        merge(&mut base, &over);
+    }
+    let mut d = to_value(&toml::Value::Table(base))?;
     for t in ["device", "display", "adt", "mobilegestalt"] {
         if d.get(t).is_none() {
             bail!(Refused(format!("{name}: no [{t}]")));
         }
     }
     let class = d.get("device").and_then(|v| v.get("device_class")).cloned().unwrap_or(Value::Null);
-    if class.as_str() != Some("iPhone") {
-        bail!(Refused(format!("{name}: OneiOS targets iOS on an iPhone, not {}", oneios_common::pyrepr::str_value(&class))));
+    let ipad = features.iter().any(|f| f == "ipad");
+    if class.as_str() != Some(if ipad { "iPad" } else { "iPhone" }) {
+        bail!(Refused(format!("{name}: OneiOS targets iOS on an iPhone (an iPad with the ipad feature), not {}", oneios_common::pyrepr::str_value(&class))));
     }
     if let Some(s) = scale {
         if !SCALES.contains(&s) {

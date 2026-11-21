@@ -1,0 +1,12 @@
+# Feature "dynamic-island": the iPhone interface with the Dynamic Island (the pill at the top, Live Activities
+# around it). The iPhone18,2 profile already uses the Pro Max artwork set (subtype 2868), which has it, so this
+# feature pins that value explicitly; it is meaningful only in iPhone mode (conflicts with "ipad").
+[meta]
+title = "Dynamic Island"
+conflicts = ["ipad"]
+
+[adt.product]
+"artwork-device-subtype" = 2868 # [F] device-iphone18,2.toml: the iPhone 17 Pro Max's set of artwork, with the island [I]
+
+[mobilegestalt.expect]
+ArtworkDeviceSubType = "2868"

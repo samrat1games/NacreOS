@@ -1104,3 +1104,40 @@ fn macho_fat_files_and_files_that_are_not_signed() {
     assert!(macho::describe(&a[..a.len() - 10]).is_err());
     assert!(!macho::is_macho(b"\x7fELF...."));
 }
+
+#[test]
+fn features_ipad_makes_the_guest_an_ipad_and_none_changes_nothing() {
+    let none: Vec<String> = vec![];
+    assert_eq!(pyjson::dumps(&config::device_with(None, None, &none).unwrap(), None, true), pyjson::dumps(&config::device(None, None).unwrap(), None, true));
+    let d = config::device_with(None, None, &["ipad".to_string()]).unwrap();
+    assert_eq!(str_of(d.get("device").unwrap(), "device_class"), "iPad");
+    let adt = d.get("adt").unwrap();
+    assert_eq!(str_of(adt.get("product").unwrap(), "artwork-device-idiom"), "pad");
+    assert_eq!(str_of(adt.get("root").unwrap(), "model"), "iPad16,5");
+    // the scale is still derived after the overlay, and the iPhone's target type is kept
+    assert_eq!(int_of(adt.get("chosen").unwrap(), "display-scale"), 3);
+    assert_eq!(str_of(d.get("device").unwrap(), "target_type"), "V54");
+}
+
+#[test]
+fn features_refuse_conflicts_missing_requirements_and_unknown_names() {
+    let f = |names: &[&str]| names.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(config::device_with(None, None, &f(&["ipad", "dynamic-island"])).is_err());
+    assert!(config::device_with(None, None, &f(&["stage-manager"])).is_err());
+    assert!(config::device_with(None, None, &f(&["ipad", "stage-manager"])).is_ok());
+    assert!(config::device_with(None, None, &f(&["dynamic-island", "always-on-display"])).is_ok());
+    assert!(config::device_with(None, None, &f(&["nope"])).is_err());
+}
+
+#[test]
+fn stores_trollstore_always_sileo_and_zebra_exclusive_two_at_most() {
+    let f = |names: &[&str]| names.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(config::check_stores(&f(&[])).is_ok());
+    assert!(config::check_stores(&f(&["trollstore"])).is_ok());
+    assert!(config::check_stores(&f(&["trollstore", "sileo"])).is_ok());
+    assert!(config::check_stores(&f(&["zebra", "trollstore"])).is_ok());
+    assert!(config::check_stores(&f(&["sileo", "zebra"])).is_err());
+    assert!(config::check_stores(&f(&["trollstore", "sileo", "zebra"])).is_err());
+    assert!(config::check_stores(&f(&["trollstore", "trollstore"])).is_err());
+    assert!(config::check_stores(&f(&["cydia"])).is_err());
+}
