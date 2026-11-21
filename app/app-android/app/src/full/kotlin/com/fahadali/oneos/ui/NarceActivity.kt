@@ -79,6 +79,7 @@ class NarceActivity : AppCompatActivity() {
             "features" -> features()
             "ipsw" -> ipsw()
             "root" -> root()
+            "device" -> device()
             else -> home()
         }
     }
@@ -91,6 +92,7 @@ class NarceActivity : AppCompatActivity() {
             },
             row("⬇", "Choose IPSW", "Pick Apple's iOS 27 IPSW and the installers (TrollStore, Sileo, Zebra)") { open("ipsw") },
             row("⚙", "Features", "MobileGestalt: iPad mode, Dynamic Island, Always-On, Stage Manager") { open("features") },
+            row("◉", "This phone", "Detects the SoC, touch, Wi-Fi and GPU and says what the iOS runtime covers") { open("device") },
             row("#", "Root mode", "Permanent root, or temporary root that ends at the next reboot") { open("root") },
             row("✚", "Diagnostics", "Hardware checks of this phone") { startActivity(Intent(this, OneiosChecksActivity::class.java)) },
         )
