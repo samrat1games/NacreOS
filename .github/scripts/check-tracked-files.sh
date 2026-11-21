@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 bad=0
 while IFS= read -r -d '' f; do
+  # NarceOS: app/ is vendored (no longer a submodule), so its own tree is governed by the upstream fork, not
+  # this check (it was never scanned here when app/ was a submodule: a gitlink has no blob to read).
+  case "$f" in app/*) continue ;; esac
   n=$(basename "$f" | tr '[:upper:]' '[:lower:]')
   case "$n" in
     kernelcache*|*cryptex*.dmg|*.ipsw|*.dmg|*.aea|*.img|*.simg|*.erofs|*.im4p|*.img4|*.im4m|*.kc|*.trustcache|buildmanifest.plist|restore.plist|*.shsh*|dyld_shared_cache*|*.macho)
