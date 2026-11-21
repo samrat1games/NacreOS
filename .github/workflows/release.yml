@@ -137,7 +137,9 @@ jobs:
           [ -s kernel/release-kernel.txt ] || { echo "no kernel pinned: runtime only"; exit 0; }
           read -r ktag ksha < kernel/release-kernel.txt
           mkdir -p out/kernel/current out/kernel/dl
-          gh release download "$ktag" --repo "$GITHUB_REPOSITORY" --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
+          # NarceOS: this fork may not have mirrored the kernel release yet; fall back to upstream.
+          gh release download "$ktag" --repo "$GITHUB_REPOSITORY" --pattern 'xnu-*.tar.zst' --dir out/kernel/dl ||
+            gh release download "$ktag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
           echo "$ksha  $(ls out/kernel/dl/xnu-*.tar.zst)" | sha256sum -c -
           zstd -dc out/kernel/dl/xnu-*.tar.zst | tar -x -C out/kernel/current
       - name: Package (refuses Apple files and what Android cannot load)
