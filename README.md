@@ -1,4 +1,4 @@
-# OneiOS
+# NarceOS
 
 > iOS 27 next to One UI on a rooted Samsung Galaxy S24 Ultra — switched to and back the way OneOS switches Androids. Nothing flashed, the image lives in a folder, One UI's kernel keeps running.
 

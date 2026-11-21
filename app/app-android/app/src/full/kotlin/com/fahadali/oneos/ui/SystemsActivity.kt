@@ -602,7 +602,7 @@ class SystemsFragment : Fragment() {
                 else -> R.string.oneios_open
             }
             val open = View.OnClickListener {
-                startActivity(if (ios.copying || notSetUp) OneiosSetupActivity.intent(ctx) else OneiosActivity.intent(ctx))
+                startActivity(if (ios.copying || notSetUp) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))
             }
             v.findViewById<Button>(R.id.systems_primary).apply {
                 setText(label)

@@ -44,6 +44,9 @@
             android:name=".session.AppUpdater$ResultReceiver"
             android:exported="false" />
         <activity android:name=".ui.GuestRuntimeActivity" android:exported="false" />
+        <!-- NarceOS: the Restore-style home of iOS 27 (Start iOS, Choose IPSW, Features, Root mode). -->
+        <activity android:name=".ui.NarceActivity" android:exported="false" android:label="NarceOS"
+            android:parentActivityName=".ui.SystemsActivity" />
         <!-- iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
         <activity
             android:name=".ui.OneiosActivity"
