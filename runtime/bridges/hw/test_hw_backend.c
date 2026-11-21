@@ -59,7 +59,7 @@ static void test_host_device(void)
   // ones only variables a bridge reads. The S24 Ultra's entry holds nothing: its behaviour is today's.
   unsigned n = 0;
   const br_host_device *t = br_host_table(&n);
-  CHECK(n == 5 && !strcmp(t[0].name, "galaxy-s24-ultra"));
+  CHECK(n == 6 && !strcmp(t[0].name, "galaxy-s24-ultra"));
   for (unsigned i = 0; i < n; i++) {
     CHECK(t[i].name && t[i].label && t[i].models[0] && br_host_find(t[i].name) == &t[i]);
     for (unsigned j = 0; j < i; j++) CHECK(strcasecmp(t[i].name, t[j].name) != 0);
@@ -71,7 +71,7 @@ static void test_host_device(void)
   CHECK(!t[0].config[0] && !t[0].env[0]);
   CHECK(br_host_find("GALAXY-A56") == &t[4] && !br_host_find("pixel") && !br_host_find(NULL));
   br_host_names(line, sizeof line);
-  CHECK(!strcmp(line, "galaxy-s24-ultra, galaxy-s25-ultra, galaxy-s25, galaxy-s26-ultra, galaxy-a56"));
+  CHECK(!strcmp(line, "galaxy-s24-ultra, galaxy-s25-ultra, galaxy-s25, galaxy-s26-ultra, galaxy-a56, galaxy-tab-s8-plus"));
 
   // Each known phone by its model (the phone gates' properties).
   phone(tmp, "s24u", "SM-S928B", "e3q", "pineapple", "SM8650", "QTI", props, sizeof props);
@@ -86,6 +86,8 @@ static void test_host_device(void)
   CHECK(!strcmp(detect(props, empty, why, sizeof why), "galaxy-s26-ultra") && strstr(why, "SM-S948B"));
   phone(tmp, "a56", "SM-A566E", "a56x", "s5e8855", "s5e8855", "Samsung", props, sizeof props);
   CHECK(!strcmp(detect(props, empty, why, sizeof why), "galaxy-a56") && strstr(why, "SM-A566E"));
+  phone(tmp, "tabs8p", "SM-X806B", "", "taro", "SM8450", "QTI", props, sizeof props);
+  CHECK(!strcmp(detect(props, empty, why, sizeof why), "galaxy-tab-s8-plus") && strstr(why, "SM-X806B"));
   // Then the codename, then the SoC (a phone of the same SoC gets its entry: the S24 on SM8650 the home device's).
   phone(tmp, "codename", "", "pa1q", "", "", "", props, sizeof props);
   CHECK(!strcmp(detect(props, empty, why, sizeof why), "galaxy-s25") && !strcmp(why, "matched by ro.product.device=pa1q"));
