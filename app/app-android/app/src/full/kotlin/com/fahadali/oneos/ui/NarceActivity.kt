@@ -127,14 +127,43 @@ class NarceActivity : AppCompatActivity() {
     }
 
     private fun root() {
-        header("Root mode", "How NarceOS uses root.")
+        header("Root mode", "How NarceOS gets root. The app cannot unlock a bootloader or run an exploit: it uses the root you already have.")
         val temp = prefs.getBoolean("temp_root", false)
         card(
-            toggle("Temporary root", "Root that lasts until the phone reboots. Start iOS checks that root is still there and says so if it is gone.", temp) {
-                prefs.edit().putBoolean("temp_root", it).apply(); render()
-            },
+            choice("Real root", "KernelSU or Magisk, kept across reboots (needs an unlocked bootloader).", !temp) { prefs.edit().putBoolean("temp_root", false).apply(); render() },
+            choice("Temporary root", "Root that lasts until reboot, from an exploit or a PC tool you run. The app only checks it is still there before Start iOS.", temp) { prefs.edit().putBoolean("temp_root", true).apply(); render() },
         )
-        footer(if (temp) "Temporary: after every reboot, get root again before Start iOS." else "Permanent: KernelSU or Magisk keeps root across reboots.")
+        footer(if (temp) "After every reboot, get root again, then press Start iOS." else "Root stays after reboot.")
+    }
+
+    private fun sh(cmd: String): String = runCatching {
+        val p = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start()
+        p.inputStream.bufferedReader().readText().trim().also { p.waitFor() }
+    }.getOrDefault("")
+
+    private fun device() {
+        header("This phone", "What the runtime can see. The iOS kernel and drivers are built for one SoC; the rest is read here.")
+        val soc = if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else android.os.Build.HARDWARE
+        val touch = sh("grep -i -m1 -E 'Name=.*(touch|fts|sec)' /proc/bus/input/devices").substringAfter("Name=").trim('"', ' ')
+        val wifi = sh("grep -m1 -E 'DRIVER|MODALIAS' /sys/class/net/wlan0/device/uevent 2>/dev/null")
+        val gpu = sh("ls /sys/class/kgsl 2>/dev/null; ls -d /sys/class/misc/mali0 2>/dev/null").lines().firstOrNull { it.isNotBlank() }
+        val supported = soc.contains("SM8650", true) || android.os.Build.MODEL.startsWith("SM-S928")
+        fun r(a: String, b: String) = row("•", a, b.ifEmpty { "not found" }) {}
+        card(
+            r("Model", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"),
+            r("SoC", soc), r("Touch panel", touch), r("Wi-Fi", wifi), r("GPU", gpu ?: ""),
+        )
+        footer(if (supported) "Matches the runtime's build (SM8650, Galaxy S24 Ultra)."
+            else "Not the S24 Ultra's SoC: the kernel, display, touch, GPU and Wi-Fi drivers are not written for this phone, so iOS will not boot. Detection only.")
+    }
+
+    private fun choice(title: String, sub: String, on: Boolean, pick: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { pick() }
+        addView(android.widget.RadioButton(context).apply { isChecked = on; isClickable = false })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(title, 16f, true)); addView(text(sub, 13f, color = 0xFF777777.toInt()))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     /** Start iOS: with temporary root, root must still be there (it ends at a reboot); then iOS 27's own page. */
