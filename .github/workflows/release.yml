@@ -85,6 +85,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.plan.outputs.version }}
+    permissions:
+      contents: write  # NarceOS: the package goes to a pre-release too
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Cache the pinned NDK (setup-build.sh's sdkmanager install becomes a restore after the first run)
@@ -173,16 +175,12 @@ jobs:
         # runtime/package.sh builds tools/oneios-tool for aarch64-linux-android into bin/oneios-tool and writes the
         # same bytes beside the package (docs/releases.md, "oneios-tool for the phone"). The OneOS app runs it as root.
         run: .github/scripts/check-phone-tool.sh "$VERSION"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: oneios-runtime
-          path: |
-            out/release/*.tar.zst
-            out/release/*.sha256
-            out/release/*.runtime.json
-            out/release/oneios-tool-*-android-arm64
-          if-no-files-found: error
-          retention-days: 14
+      - name: NarceOS runtime as a pre-release asset (artifact storage may be full)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "narce-runtime-${{ github.run_id }}" out/release/*.tar.zst out/release/*.sha256 out/release/*.runtime.json out/release/oneios-tool-*-android-arm64 --prerelease --title "NarceOS runtime ${{ github.run_id }}" --notes "Runtime package built by CI." --target "${{ github.sha }}"
 
   apk:
     needs: plan
