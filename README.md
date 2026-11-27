@@ -1,6 +1,6 @@
 # NarceOS
 
-> iOS 27 next to One UI on a rooted Samsung Galaxy S24 Ultra — switched to and back the way OneOS switches Androids. Nothing flashed, the image lives in a folder, One UI's kernel keeps running.
+> iOS 27 next to One UI on a rooted Samsung Galaxy — every Samsung model, the S24 Ultra as the home device — switched to and back the way OneOS switches Androids. Nothing flashed, the image lives in a folder, One UI's kernel keeps running.
 
 **Status: experimental, under active development.** On the phone it boots to the Home Screen (unlock works, GPU-composited at 40–60 fps, touch works) and returns to One UI. See [what works](#what-works) and [known issues](#known-issues) below — both are kept honest.
 

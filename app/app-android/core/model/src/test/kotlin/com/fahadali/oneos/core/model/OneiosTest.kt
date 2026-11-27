@@ -49,24 +49,30 @@ class OneiosTest {
     // --- Where it is offered ---------------------------------------------------
 
     @Test
-    fun onlyTheGalaxyS24UltraIsOffered() {
-        for (p in Profiles.BUILT_IN) {
-            assertEquals(p.id, p.id == Profiles.ID_S_ULTRA_8650, OneiosSystem.offeredOn(p))
-        }
+    fun everyEnabledSamsungProfileIsOffered() {
+        // GSI-style: one build for every Samsung Galaxy the table carries, not only the S24 Ultra.
+        for (p in Profiles.BUILT_IN) assertEquals(p.id, p.enabled, OneiosSystem.offeredOn(p))
+        assertTrue(OneiosSystem.offeredOn(Profiles.S_ULTRA_8650))
+        assertTrue(OneiosSystem.offeredOn(Profiles.F8U))
         assertFalse(OneiosSystem.offeredOn(null))
+        // An unknown Samsung phone has no profile, but is still offered (the caller knows the brand).
+        assertTrue(OneiosSystem.offeredOn(null, isSamsung = true))
+        assertFalse(OneiosSystem.offeredOn(null, isSamsung = false))
         assertEquals("SM-S928", Profiles.S_ULTRA_8650.modelPrefix)
         assertTrue(OneiosSystem.offeredOn("SM-S928B", "e3q", "SM8650"))
         assertTrue(OneiosSystem.offeredOn("SM-S928U1", "e3q", "SM8650"))
-        // The same model number on another chip or codename is not that phone.
+        // The same model number on another chip or codename is not that phone: no profile, no offer.
         assertFalse(OneiosSystem.offeredOn("SM-S928B", "e3s", "s5e9945"))
-        assertFalse(OneiosSystem.offeredOn("SM-S938B", "pa3q", "SM8750"))
-        assertFalse(OneiosSystem.offeredOn("SM-S921B", "e1q", "SM8650"))
-        assertFalse(OneiosSystem.offeredOn("SM-F976B", "q8q", "SM8850"))
+        // The other Galaxy profiles are offered too.
+        assertTrue(OneiosSystem.offeredOn("SM-S938B", "pa3q", "SM8750"))
+        assertTrue(OneiosSystem.offeredOn("SM-S921B", "e1q", "SM8650"))
+        assertTrue(OneiosSystem.offeredOn("SM-F976B", "q8q", "SM8850"))
     }
 
     @Test
     fun aDisabledProfileIsNotOffered() {
         assertFalse(OneiosSystem.offeredOn(Profiles.S_ULTRA_8650.copy(enabled = false, disabledReason = "x")))
+        assertFalse(OneiosSystem.offeredOn(null))
     }
 
     @Test
@@ -76,7 +82,9 @@ class OneiosTest {
         assertEquals(OneiosSystem.R_NOT_THIS_PHONE, other.reason)
         assertTrue(other.detail.contains("mainly tested"))
         assertEquals(Level.WARN, OneiosSystem.gate(null, ticked = true).level)
+        // Every other Samsung (known or unknown) may go on once it ticks the not-this-phone box.
         assertEquals(Level.OK, OneiosSystem.gate(Profiles.F8U, ticked = true, notThisPhoneTicked = true).level)
+        assertEquals(Level.OK, OneiosSystem.gate(null, ticked = true, notThisPhoneTicked = true).level)
         val ask = OneiosSystem.gate(Profiles.S_ULTRA_8650, ticked = false)
         assertEquals(Level.WARN, ask.level)
         assertEquals(OneiosSystem.R_EXPERIMENTAL, ask.reason)

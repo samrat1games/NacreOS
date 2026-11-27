@@ -17,7 +17,7 @@ Anything below that the booter, release-kernel or image-build cannot meet: chang
   `oneios-runtime-<version>-arm64.tar.zst.sha256` holding one `sha256sum` line (`<64 hex>  <file name>`).
   `<version>` is `[0-9A-Za-z][0-9A-Za-z._-]*`. The app takes the latest release, or a pinned tag.
   The app can also import the same `.tar.zst` from a file ("I have the file"), for builds before a release.
-- The same release also carries the fork's APK, `OneOS-oneios-<versionName>-debug.apk` and its `.sha256`, built from
+- The same release also carries the fork's APK, `NarceOS-oneios-<versionName>-debug.apk` and its `.sha256`, built from
   the head of `oneios` by the same run (from 2026-11-15; `docs/releases.md`). Their names match no runtime pattern,
   so the app's runtime download ignores them. A release built "apk only" has no runtime and is never marked latest:
   the latest release always has the runtime asset. The notes name the fork commit and the APK's versionName and

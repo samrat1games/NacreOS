@@ -1,4 +1,4 @@
-# Builds the OneOS app of this fork (the full edition: every Android system plus iOS 27 (OneiOS)) as a debug APK,
+# Builds the NarceOS app of this fork (the full edition: every Android system plus iOS 27 (OneiOS)) as a debug APK,
 # runs the unit tests, and attaches the APK to the prerelease oneios-<version>. docs/oneios.md, "CI".
 #
 # No personal token: the SESL9 and oneui-design libraries come from GitHub Packages (maven.pkg.github.com/tribalfs),
@@ -9,7 +9,7 @@
 #
 # The APK carries no package set and no image: the Android sets are downloaded by the app, by SHA-256, and the
 # iOS image set is imported by its owner. Nothing of Apple's, Samsung's, Google's or OPPO's is built or published here.
-name: OneOS APK (oneios)
+name: NarceOS APK (oneios)
 
 on:
   push:
@@ -124,7 +124,7 @@ jobs:
         working-directory: app-android
         run: ./gradlew --max-workers=3 :core:model:test :core:safety:test :core:root:testDebugUnitTest
 
-      - name: OneOS debug APK (full edition, no packed sets)
+      - name: NarceOS debug APK (full edition, no packed sets)
         working-directory: app-android
         run: ./gradlew --max-workers=3 :app:assembleFullDebug
 
@@ -133,12 +133,12 @@ jobs:
         run: |
           src=app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
           [ -s "$src" ] || { echo "::error::no $src"; exit 1; }
-          out="OneOS-oneios-${{ steps.version.outputs.name }}-debug.apk"
+          out="NarceOS-oneios-${{ steps.version.outputs.name }}-debug.apk"
           cp "$src" "$out"
           sha256sum "$out" | tee "$out.sha256"
           echo "file=$out" >> "$GITHUB_OUTPUT"
           {
-            echo "### OneOS APK (oneios)"
+            echo "### NarceOS APK (oneios)"
             echo "- \`$out\`, $(stat -c %s "$out") bytes, SHA-256 \`$(cut -d' ' -f1 "$out.sha256")\`"
             echo "- tribalfs' packages were read with: $PACKAGES_TOKEN_USED"
             echo "- signed with $SIGNED_WITH"
@@ -159,7 +159,7 @@ jobs:
           APK: ${{ steps.apk.outputs.file }}
         run: |
           cat > notes.md <<NOTES
-          OneOS ${{ steps.version.outputs.name }} of this fork, branch \`oneios\`, commit $GITHUB_SHA: every Android system of OneOS plus the experimental **iOS 27 (OneiOS)** system for the Galaxy S24 Ultra ([docs/oneios.md](https://github.com/$GITHUB_REPOSITORY/blob/oneios/docs/oneios.md)).
+          NarceOS ${{ steps.version.outputs.name }} of this fork, branch \`oneios\`, commit $GITHUB_SHA: every Android system of OneOS plus the experimental **iOS 27 (OneiOS)** system for every Samsung Galaxy ([docs/oneios.md](https://github.com/$GITHUB_REPOSITORY/blob/oneios/docs/oneios.md)).
 
           A debug build, signed with $SIGNED_WITH. It carries no system image and no package set: the Android sets are downloaded by the app, the iOS image set is one you build yourself.
 
@@ -175,6 +175,6 @@ jobs:
           # One prerelease per version, always at the commit that was built.
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "OneOS ${{ steps.version.outputs.name }} with iOS 27 (OneiOS), debug build" --notes-file notes.md \
+            --title "NarceOS ${{ steps.version.outputs.name }} with iOS 27 (OneiOS), debug build" --notes-file notes.md \
             "$APK" "$APK.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url

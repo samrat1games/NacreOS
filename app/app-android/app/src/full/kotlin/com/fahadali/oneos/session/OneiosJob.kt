@@ -183,8 +183,10 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
 
     private fun readStatus(app: Context): OneiosStatus = OneiosStatus.parse(must(root(app, OneiosRoot.Verb.STATUS, silenceMs = 180_000)).reply.results)
 
-    private fun offered(app: Context): Boolean =
-        runCatching { OneiosSystem.offeredOn(Profiles.resolve(FactProbe(app).collect(RootProbe(app).signals())).profile) }.getOrDefault(false)
+    private fun offered(app: Context): Boolean = runCatching {
+        val facts = FactProbe(app).collect(RootProbe(app).signals())
+        OneiosSystem.offeredOn(Profiles.resolve(facts).profile, facts.isSamsung)
+    }.getOrDefault(false)
 
     // --- What the app checked at staging (shown beside root's status) ----------------
 

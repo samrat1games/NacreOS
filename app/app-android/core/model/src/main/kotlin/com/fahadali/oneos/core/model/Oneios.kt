@@ -24,7 +24,7 @@ object OneiosSystem {
     const val NAME = "iOS 27 (OneiOS)"
     const val SHORT_NAME = "iOS 27"
     const val BLURB = "Apple's iOS 27 on this phone's own kernel, run by OneiOS's xnuhost. " +
-        "You build the image yourself from Apple's firmware; OneOS never downloads it."
+        "You build the image yourself from Apple's firmware; NarceOS never downloads it."
 
     /** Root's stage for it: separate from the Android guests' ([Images.STAGE_NAME]'s folder). */
     const val STAGE = "/data/local/tmp/oneios"
@@ -35,8 +35,14 @@ object OneiosSystem {
     /** The manifest `format` of both a runtime package and an image set this build reads. */
     const val FORMAT = 1
 
-    /** The phone it is mainly tested and working on: the Galaxy S24 Ultra (SM-S928, e3q, SM8650); other phones are warned, not refused (the owner, 2026-11-16). */
-    val PROFILE_IDS: Set<String> = setOf(Profiles.ID_S_ULTRA_8650)
+    /**
+     * Every Samsung Galaxy profile the app carries, enabled: NarceOS is one GSI-style build, so the
+     * card is offered on all of them, not only on the phone it is mainly tested on. The S24 Ultra
+     * (SM-S928, e3q, SM8650) keeps its own warning in [gate]; the other models are warned, not
+     * refused (the owner, 2026-11-16). An unknown Samsung phone is offered by [offeredOn]'s
+     * `isSamsung` overload.
+     */
+    val PROFILE_IDS: Set<String> get() = Profiles.BUILT_IN.filter { it.enabled }.map { it.id }.toSet()
 
     const val R_NOT_THIS_PHONE = "oneios-not-this-phone"
     const val R_EXPERIMENTAL = "oneios-experimental"
@@ -50,7 +56,9 @@ object OneiosSystem {
     const val ACK = "I understand that iOS 27 (OneiOS) is experimental, has never been tested on a phone like this one, " +
         "and that One UI stops while it runs. Volume Up + Volume Down for 3 seconds brings One UI back."
 
-    fun offeredOn(profile: PhoneProfile?): Boolean = profile != null && profile.enabled && profile.id in PROFILE_IDS
+    /** A profile this app carries and has enabled, or an unknown Samsung phone ([isSamsung]): the same build goes there. */
+    fun offeredOn(profile: PhoneProfile?, isSamsung: Boolean = false): Boolean =
+        (profile != null && profile.enabled) || (profile == null && isSamsung)
 
     /** The phone itself, by the three ids a profile matches on. */
     fun offeredOn(model: String, device: String, soc: String, profiles: List<PhoneProfile> = Profiles.BUILT_IN): Boolean =
@@ -59,20 +67,26 @@ object OneiosSystem {
     /**
      * The system-kind gate. On the Galaxy S24 Ultra: a WARN the user has to tick
      * ([ACK]) before every switch, as for an untested profile, and OK once [ticked]. On any other
-     * phone (the owner, 2026-11-16: they may try it): a WARN that says what to expect until
-     * [notThisPhoneTicked] ([NOT_THIS_PHONE_ACK] on the confirm screen), then OK.
+     * Samsung Galaxy (the owner, 2026-11-16: they may try it): a WARN that says what to expect until
+     * [notThisPhoneTicked] ([NOT_THIS_PHONE_ACK] on the confirm screen), then OK. A known profile
+     * that is not the S24 Ultra, or no profile at all (an unknown Samsung), takes the same warning.
      */
-    fun gate(profile: PhoneProfile?, ticked: Boolean, notThisPhoneTicked: Boolean = false): Finding = when {
-        !offeredOn(profile) && !notThisPhoneTicked -> Finding(
-            GATE_ID, Level.WARN, "$NAME is mainly for the Galaxy S24 Ultra",
-            "$NAME is mainly tested and working on the Galaxy S24 Ultra 5G (SM-S928B)" +
-                (profile?.let { "; this phone is the ${it.label}" } ?: "; this phone is unknown") +
-                ": on it the code may be unstable, miss pieces, or not come back to One UI.",
-            R_NOT_THIS_PHONE,
-        )
-        !offeredOn(profile) -> Finding(GATE_ID, Level.OK, "$NAME: not the phone it is mainly tested on, acknowledged")
-        !ticked -> Finding(GATE_ID, Level.WARN, "$NAME is experimental", ACK, R_EXPERIMENTAL)
-        else -> Finding(GATE_ID, Level.OK, "$NAME: experimental, acknowledged")
+    fun gate(profile: PhoneProfile?, ticked: Boolean, notThisPhoneTicked: Boolean = false): Finding {
+        // The S24 Ultra is the home device; every other Samsung (known or unknown) is warned first,
+        // then may go on once it ticks the not-this-phone box.
+        val home = profile?.id == Profiles.ID_S_ULTRA_8650
+        return when {
+            !home && !notThisPhoneTicked -> Finding(
+                GATE_ID, Level.WARN, "$NAME is mainly for the Galaxy S24 Ultra",
+                "$NAME is mainly tested and working on the Galaxy S24 Ultra 5G (SM-S928B)" +
+                    (profile?.let { "; this phone is the ${it.label}" } ?: "; this phone is unknown") +
+                    ": on it the code may be unstable, miss pieces, or not come back to One UI.",
+                R_NOT_THIS_PHONE,
+            )
+            !home -> Finding(GATE_ID, Level.OK, "$NAME: not the phone it is mainly tested on, acknowledged")
+            !ticked -> Finding(GATE_ID, Level.WARN, "$NAME is experimental", ACK, R_EXPERIMENTAL)
+            else -> Finding(GATE_ID, Level.OK, "$NAME: experimental, acknowledged")
+        }
     }
 }
 

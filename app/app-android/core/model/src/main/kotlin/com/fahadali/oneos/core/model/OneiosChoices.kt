@@ -41,6 +41,13 @@ object OneiosChoices {
     var ipswPath: String? = null
 
     /**
+     * NarceOS's Restore files: the IPSW, the SAP key and the SAP password file ([NarceUnlock.Inputs]).
+     * The NarceOS screen fills it, and Make iOS image refuses to start until it is ready.
+     */
+    @Volatile
+    var narce: NarceUnlock.Inputs = NarceUnlock.Inputs()
+
+    /**
      * The file path of a picked document on shared storage: `content://com.android.externalstorage.documents/document/primary:Download/x.ipsw`
      * is `/sdcard/Download/x.ipsw`. Null for any other provider (a cloud drive, the Downloads provider): the file
      * must be copied to internal storage first, because root reads paths, not content URIs.

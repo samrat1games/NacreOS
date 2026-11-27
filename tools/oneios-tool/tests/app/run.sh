@@ -223,12 +223,12 @@ cat > "$W/bin/gh" <<G
 echo "gh \$*" >> "$W/gh.log"
 [ "\$1 \$2 \$3" = "release download oneios-0.4.88" ] || { echo "release not found" >&2; exit 1; }
 while [ \$# -gt 1 ]; do shift; done
-cp "$W/a.apk" "\$1/OneOS-oneios-0.4.88-debug.apk"
-[ -e "$W/gh-bad-sum" ] && echo "0000  x" > "\$1/OneOS-oneios-0.4.88-debug.apk.sha256" || (cd "\$1" && sha256sum OneOS-oneios-0.4.88-debug.apk > OneOS-oneios-0.4.88-debug.apk.sha256)
+cp "$W/a.apk" "\$1/NarceOS-oneios-0.4.88-debug.apk"
+[ -e "$W/gh-bad-sum" ] && echo "0000  x" > "\$1/NarceOS-oneios-0.4.88-debug.apk.sha256" || (cd "\$1" && sha256sum NarceOS-oneios-0.4.88-debug.apk > NarceOS-oneios-0.4.88-debug.apk.sha256)
 G
 chmod +x "$W/bin/gh"; export GH=$W/bin/gh
 check "install --release" 0 "^sha256 as the release's .sha256: $(sha256sum < "$W/a.apk" | cut -d' ' -f1)$" app install --release 0.4.88 --dir "$W/dl"
-grep -q "^gh release download oneios-0.4.88 --repo akshaynexus/OneOS --pattern OneOS-oneios-0.4.88-debug.apk " "$W/gh.log" && ok "install --release: gh release download oneios-<version>" || bad "install --release: the gh command" "$(tail -n 1 "$W/gh.log")"
+grep -q "^gh release download oneios-0.4.88 --repo akshaynexus/OneOS --pattern NarceOS-oneios-0.4.88-debug.apk " "$W/gh.log" && ok "install --release: gh release download oneios-<version>" || bad "install --release: the gh command" "$(tail -n 1 "$W/gh.log")"
 check "install --release of a version that is not there" 1 "gh release download oneios-9.9.9 ended with" app install --release 9.9.9 --dir "$W/dl"
 touch "$W/gh-bad-sum"
 check "install --release: a download that is not the release's sha256" 1 "the release's .sha256 says 0000" app install --release 0.4.88 --dir "$W/dl"

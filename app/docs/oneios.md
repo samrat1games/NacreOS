@@ -1,7 +1,7 @@
 # iOS 27 (OneiOS)
 
 A system kind of its own in this fork (`akshaynexus/OneOS`, branch `oneios`): Apple's iOS 27 as a OneOS-style
-session on the Galaxy S24 Ultra. One UI's framework stops, and instead of another Android framework the session
+session on a rooted Samsung Galaxy (the S24 Ultra is the home device). One UI's framework stops, and instead of another Android framework the session
 starts **xnuhost**, OneiOS's source-built XNU running as a process on One UI's kernel, with an iOS image set the
 owner built. Volume Up + Volume Down for 3 s brings One UI back, in place when every check holds, else by a
 restart. If that ever does nothing, **Power + Volume Down held until the phone restarts** always does: see
@@ -55,7 +55,7 @@ or opened on a device yet.
 
 | Piece | Where from | In git or a release? |
 |---|---|---|
-| OneOS app, `oneios_root.sh`, `oneios_switch.sh`, `oneios_return.sh` | this fork | yes |
+| NarceOS app, `oneios_root.sh`, `oneios_switch.sh`, `oneios_return.sh` | this fork | yes |
 | **Runtime**: xnuhost and what it needs to run (OneiOS's own code only) | OneiOS's GitHub releases, asset `oneios-runtime-<version>-arm64.tar.zst` with `<name>.sha256` beside it; the latest release or a tag you name. Or the same file from the phone ("I have the file"), for a build of your own | OneiOS's releases |
 | **Image set**: the iOS volumes, the kernel collection with Apple's kexts, the overlay | built by you from Apple's IPSW with OneiOS's scripts, imported from a `.tar.zst` file on the phone | **never**: it is made from Apple's firmware. The app has no download for it |
 
@@ -64,21 +64,34 @@ Both are a zstd-compressed tar with a manifest at the top: `runtime.json` or `ma
 `xnuhost` (its path) and `image_formats` (the image formats it boots). The exact schema is in OneiOS's
 `oneos/interface.md`; the image side follows OneiOS's `docs/image-format.md` once that exists.
 
-## Scope: mainly the Galaxy S24 Ultra
+## Scope: every Samsung Galaxy, mainly the S24 Ultra
 
-`OneiosSystem.offeredOn` (`core/model/.../Oneios.kt`) is true for one profile, `s-ultra-8650` (SM-S928, e3q,
-SM8650), and `oneios_switch.sh` checks the same three properties itself before anything else. On the S24 Ultra
-the card is last in Choose a system, marked Experimental, and the switch needs a tick every time ("I understand
-that iOS 27 (OneiOS) is experimental..."), like an untested profile. The owner (2026-11-16): every other phone
-is **warned, not refused** — the switch prints what to expect and goes on, the setup flows as usual, and the
-switch's confirm has a third box ("mainly tested and working on the Galaxy S24 Ultra 5G (SM-S928B); on this
-phone it may be unstable, miss pieces, or not come back to One UI"). A Samsung device is what the code is
-written for; anything else may be unstable, half-working, or not come back.
+NarceOS is one GSI-style build: `OneiosSystem.offeredOn(profile, isSamsung)` (`core/model/.../Oneios.kt`) is
+true for every enabled profile in `Profiles.BUILT_IN`, and for a Samsung phone whose model the table does not
+carry yet (`Profile == null`, `DeviceFacts.isSamsung`). The card is last in Choose a system, marked
+Experimental, and is offered on all of them. On the S24 Ultra (`s-ultra-8650`: SM-S928, e3q, SM8650) the switch
+needs a tick every time ("I understand that iOS 27 (OneiOS) is experimental..."), like an untested profile. The
+owner (2026-11-16, and the all-Samsung request): every other Galaxy is **warned, not refused** — the switch
+prints what to expect and goes on, the setup flows as usual, and the switch's confirm has a third box ("mainly
+tested and working on the Galaxy S24 Ultra 5G (SM-S928B); on this phone it may be unstable, miss pieces, or not
+come back to One UI"). `oneios_switch.sh` keeps its own warning for a non-SM-S928/e3q/SM8650 model; nothing in it
+refuses one. A non-Samsung ARM64 phone is outside the offering: the runtime's drivers and defaults are Samsung's,
+so it may be unstable, half-working, or not come back.
 
 It is not an `ImageRef`: it has no Android SDK, no `system.raw`, no package set and no guard jars, so none of the
 Android guests' tables, pins or tests know it.
 
 ## In the app
+
+The iOS card opens **NarceOS** (`NarceActivity`), the app's own home for it (the APK's label is NarceOS too).
+It is laid out like iOS's Restore screen: **Reboot into iOS**, **Restore files**, **Set up iOS 27**, Features,
+This phone, Root mode, Diagnostics and the Android systems. **Restore files** is the one gate: it asks for
+Apple's **IPSW** (a `.ipsw`), the **SAP key** (an opaque string of at least 8 characters, kept in the app's
+preferences) and the **SAP password file** (a `.sap`, or the older `.sapkey`). The app stores paths root can read
+(internal storage: Download, Documents), shows them masked/short, and uploads nothing. **Reboot into iOS** and
+**Make iOS image** both refuse to start until all three are set (`NarceUnlock.Inputs.ready`; `NarceUnlockTest`
+covers the rules); the Make iOS image request still sends only the IPSW as `source`, because `make-image`'s
+parser rejects unknown keys. The SAP key and file are the app's restore credentials, not a new root protocol.
 
 The iOS flow has the Android systems' screens, in their order: **pick** (Choose a system), **download or
 import** and **prepare** (Set up iOS 27, as Setting up), **switch** (the system's page, the Switch confirm, the
@@ -1029,7 +1042,7 @@ session, hold the two keys, and check that One UI boots and `oneios_root.sh stat
 
 **From inside a working iOS.** xnuhost's host call `XH_HALT_RETURN` writes `session/return.request` and exits,
 which is a return (3). What calls it from iOS (a Settings row, an AssistiveTouch action) is OneiOS's userland's
-to add and is not needed for any of the above. The OneOS app's own *Back to One UI* does not go through
+to add and is not needed for any of the above. The NarceOS app's own *Back to One UI* does not go through
 `return.request`: it runs `oneios_return.sh` directly (root's `return` verb), so it works without a watcher;
 the two meet at the return's lock.
 
@@ -1273,7 +1286,7 @@ akshaynexus/OneOS --ref oneios`):
    the build records each set file's size and download source from `packages/remote.txt` and `sizes.txt`, and the
    app downloads them by SHA-256. So upstream's `out/overlays*` folders are not needed, and the APK holds no OEM
    file and no image.
-3. Uploads `OneOS-oneios-<version>-debug.apk` as an artifact and attaches it to the prerelease `oneios-<version>`
+3. Uploads `NarceOS-oneios-<version>-debug.apk` as an artifact and attaches it to the prerelease `oneios-<version>`
    on the fork, recreated at the built commit each time.
 
 Each run signs with a debug key of its own unless the secret `ONEIOS_DEBUG_KEYSTORE_B64` (a base64 debug keystore)

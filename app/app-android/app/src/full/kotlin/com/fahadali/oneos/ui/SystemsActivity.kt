@@ -169,6 +169,9 @@ class SystemsFragment : Fragment() {
     private val subs = mutableListOf<() -> Unit>()
     private var profile: PhoneProfile? = null
     private var profileRead = false
+
+    /** The phone is a Samsung, even when [profile] is null (a model the table does not carry): NarceOS is offered there too. */
+    private var samsung = false
     private var lastKey: List<Any?>? = null
     private var snapHelper: androidx.recyclerview.widget.PagerSnapHelper? = null
     private var revealed = false
@@ -232,8 +235,9 @@ class SystemsFragment : Fragment() {
         })
 
         // This phone: from the last check when there is one, else read now (no root), as the OS image page does.
-        StageCheck.state.result?.facts?.let { f -> Profiles.resolve(f).profile }?.let {
-            profile = it
+        StageCheck.state.result?.facts?.let { f ->
+            samsung = f.isSamsung
+            profile = Profiles.resolve(f).profile
             profileRead = true
         }
         if (!profileRead) {
@@ -241,8 +245,10 @@ class SystemsFragment : Fragment() {
             io.execute {
                 val f = runCatching { FactProbe(app).collect(RootProbe(app).signals()) }.getOrNull()
                 val p = f?.let { Profiles.resolve(it).profile }
+                val s = f?.isSamsung == true
                 activity?.runOnUiThread {
                     profile = p
+                    samsung = s
                     profileRead = true
                     redraw(force = true)
                 }
@@ -404,7 +410,8 @@ class SystemsFragment : Fragment() {
         line.setOnClickListener(null)
         line.isClickable = false
         if (profileRead && profile == null) {
-            line.text = getString(R.string.systems_none_line)
+            line.text = if (samsung) "A Samsung Galaxy not in the tuned list: the one NarceOS build is offered here too."
+                else getString(R.string.systems_none_line)
             line.visibility = View.VISIBLE
         } else {
             line.visibility = View.GONE
@@ -422,7 +429,7 @@ class SystemsFragment : Fragment() {
         val jobsBusy = prep.busy || LaunchJob.state.busy || LogJob.state.busy || OldStagesJob.state.busy || com.fahadali.oneos.session.RemoveJob.state.busy
         // PrepareJob reports every few MB: redraw only when something on the cards changes.
         val key = listOf(
-            p?.id, profileRead, check.busy, check.result?.at, prep.phase, prep.image?.id,
+            p?.id, profileRead, samsung, check.busy, check.result?.at, prep.phase, prep.image?.id,
             picked?.uri, picked?.sha256, jobsBusy, resources.configuration.screenWidthDp,
         )
         if (key == lastKey && root.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.systems_carousel).adapter != null) return
@@ -471,9 +478,9 @@ class SystemsFragment : Fragment() {
             CatalogEntry(color.name, color, R.drawable.os_coloros, available.any { it.id == color.id }),
             CatalogEntry(nothing.name, nothing, R.drawable.os_nothing, available.any { it.id == nothing.id }),
             CatalogEntry(pixel.name, pixel, R.drawable.os_pixel, available.any { it.id == pixel.id }),
-            // Its own kind of system (docs/oneios.md): no image of the table, shown only on its phone, last.
+            // Its own kind of system (docs/oneios.md): no image of the table, shown on every Samsung Galaxy, last.
             CatalogEntry(com.fahadali.oneos.core.model.OneiosSystem.NAME, null, R.drawable.os_oneios, true, own = true)
-                .takeIf { com.fahadali.oneos.core.model.OneiosSystem.offeredOn(p) },
+                .takeIf { com.fahadali.oneos.core.model.OneiosSystem.offeredOn(p, samsung) },
         )
 
 
@@ -601,8 +608,10 @@ class SystemsFragment : Fragment() {
                 notSetUp -> R.string.catalog_set_up
                 else -> R.string.oneios_open
             }
+            // NarceOS's home is the iOS entry: it has Restore files (IPSW, SAP key, SAP password file),
+            // Set up iOS 27 (the download/import screen) and Reboot into iOS. A running copy keeps its screen.
             val open = View.OnClickListener {
-                startActivity(if (ios.copying || notSetUp) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))
+                startActivity(if (ios.copying) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))
             }
             v.findViewById<Button>(R.id.systems_primary).apply {
                 setText(label)

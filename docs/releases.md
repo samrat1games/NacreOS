@@ -13,8 +13,8 @@ oneios-runtime-<version>-arm64.tar.zst             the runtime package (this rep
 oneios-runtime-<version>-arm64.tar.zst.sha256      one sha256sum line: "<64 hex>  <file name>"
 oneios-tool-<version>-android-arm64                the package's bin/oneios-tool by itself, with the runtime (from
 oneios-tool-<version>-android-arm64.sha256         the release after v0.1.9; for a developer's adb push)
-OneOS-oneios-<versionName>-debug.apk               the OneOS app: the fork (submodule app/) at the head of its branch
-OneOS-oneios-<versionName>-debug.apk.sha256        one sha256sum line
+NarceOS-oneios-<versionName>-debug.apk             the NarceOS app: the fork (submodule app/) at the head of its branch
+NarceOS-oneios-<versionName>-debug.apk.sha256      one sha256sum line
 ```
 
 A tag push releases both. A dispatch can release the runtime only or the APK only; a release without the runtime is
@@ -33,8 +33,8 @@ window) around a ustar archive of regular files, `runtime.json` first, no top fo
 | `runtime.json` | manifest, below |
 | `bin/xnuhost`, other `bin/*` | the booter and its helpers, arm64 Android, built by `runtime/build.sh` with NDK 28.2.13676358. Until that script exists: a 968-byte placeholder that prints `xnuhost: not built yet ...` and exits 2 |
 | `bin/gpuctl`, `bin/bridgectl`, `bin/wifictl`, `bin/brightctl`, `bin/batteryctl`, `bin/displayctl`, `bin/camctl` | the phone checks, each a tool of its own that runs as root with One UI up (`docs/gpu.md`, `runtime/bridges/README.md`, `runtime/bridges/brightness/README.md`, `runtime/bridges/battery/README.md`, `runtime/display/README.md`, `runtime/bridges/camera/README.md`). The fork's **Hardware checks** screen runs them from the staged runtime (`oneios_root.sh check <id>`, the fork's `docs/oneios.md`) |
-| `bin/oneios-tool` | the Rust tools (`tools/oneios-tool`) for `aarch64-linux-android`, linked for API 30 by the NDK's clang and stripped (`runtime/package.sh` step 1b, [building.md](building.md) section 4). The OneOS app runs it as root from the staged runtime, one `oneios-tool serve` per flow (`oneios_root.sh tool`, [../oneos/interface.md](../oneos/interface.md) section 9) |
-| `lib/profiles/*.toml` | this repository's IPSW profiles (`profiles/`: the members' names, sizes and hashes, no Apple file), for the phone's `oneios-tool serve` `fetch`: the OneOS app's Make iOS image fetches the IPSW's members with `$STAGE/runtime/lib/profiles/ios-27.0.1-iPhone18-2.toml` (a package path has no comma; `runtime/package.sh` step 1c) |
+| `bin/oneios-tool` | the Rust tools (`tools/oneios-tool`) for `aarch64-linux-android`, linked for API 30 by the NDK's clang and stripped (`runtime/package.sh` step 1b, [building.md](building.md) section 4). The NarceOS app runs it as root from the staged runtime, one `oneios-tool serve` per flow (`oneios_root.sh tool`, [../oneos/interface.md](../oneos/interface.md) section 9) |
+| `lib/profiles/*.toml` | this repository's IPSW profiles (`profiles/`: the members' names, sizes and hashes, no Apple file), for the phone's `oneios-tool serve` `fetch`: the NarceOS app's Make iOS image fetches the IPSW's members with `$STAGE/runtime/lib/profiles/ios-27.0.1-iPhone18-2.toml` (a package path has no comma; `runtime/package.sh` step 1c) |
 | `scripts/*` | `runtime/scripts/*`, when there are any |
 | `kernel/xnu.macho`, `kernel/xnu.macho.build.json` | the XNU that `kernel/` builds from Apple's open source, and its build record. Only when a kernel was built |
 | `NOTICE`, `LICENSE` | licences; with a kernel, the APSL notice (`kernel/NOTICE.kernel`) |
@@ -185,7 +185,7 @@ before 2026-11-15 were merged into it). Its jobs:
 
 ```
 plan ──┬── runtime    ubuntu-24.04   the runtime package and its checks
-       ├── apk        ubuntu-24.04   the OneOS app (submodule app/) and its checks
+       ├── apk        ubuntu-24.04   the NarceOS app (submodule app/) and its checks
        ├── apk-macos  macos-15       ./gradlew test of the same app on a Mac
        └───────────── release        needs runtime and apk; a tag or a dispatch only
 ```
@@ -221,7 +221,7 @@ plan ──┬── runtime    ubuntu-24.04   the runtime package and its check
   when this repository has it (else a key of the run's own); `app/scripts/build-guest-manager.sh --debug`; mksh;
   `./gradlew --max-workers=3 test assembleFullDebug` in `app/app-android` (what `oneios-tool app build` runs); the
   APK's versionName and versionCode from `aapt2 dump badging` (the versionCode must be `app/build.gradle.kts`'s);
-  `check-apk.sh` (above). Artifact `oneos-apk`: `OneOS-oneios-<versionName>-debug.apk` and its `.sha256`.
+  `check-apk.sh` (above). Artifact `oneos-apk`: `NarceOS-oneios-<versionName>-debug.apk` and its `.sha256`.
   The commit recorded for `app/` is `7e34fa4` (2026-11-21; Make iOS image with `make-image` on a fresh phone, 688 tests, 0
   failures, 74 skipped, an end-to-end test against the real tool; before it `53abb04`): upstream OneOS 0.5.14 to 0.5.31 merged into `oneios`
   (`2d2f26b`, `728db89`), the on-phone kernel update (`133b64a`) and Update the kernel fetching Apple's kernelcache
@@ -337,7 +337,7 @@ The kernel is not built in CI. A build machine builds it (`kernel/README.md`), a
 Without `kernel/release-kernel.txt` the runtime package has no kernel (`"kernel": null`).
 
 **The kernel to release is the hosted one, built with `ONEIOS_CRYPTO=original`** (the owner's call of 2026-11-21):
-the OneOS app's update pulls the runtime package, pairs its `kernel/xnu.macho` with the phone's own Apple
+the NarceOS app's update pulls the runtime package, pairs its `kernel/xnu.macho` with the phone's own Apple
 kernelcache (`oneios-tool serve prelink`) and boots the `kernel.kc` it made. The default hosted kernel
 (`ONEIOS_CRYPTO=source`) links UniXNU's source corecrypto (corecrypto-2023, Apple's Internal Use License): its
 record lists it in `restricted_sources`, says `"releasable": false`, and both `kernel/publish.sh` and

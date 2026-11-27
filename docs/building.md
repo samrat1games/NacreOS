@@ -71,7 +71,7 @@ scripts/image/verify.sh out/image/OneiOS_iOS27.0.1_24A446_iPhone18-2.tar.zst
 `tools/oneios-tool/README.md` "image tweaks"). Format: [image-format.md](image-format.md).
 
 **The same in one process, without bash, apfs-fuse or Python: `oneios-tool image build`** (2026-11-21; it is what
-the OneOS app's Make iOS image runs on the phone, `serve`'s `make-image`). It fetches the members (unless
+the NarceOS app's Make iOS image runs on the phone, `serve`'s `make-image`). It fetches the members (unless
 `--no-fetch`), reads `/private/var` with the tool's own APFS reader, prelinks a hosted `xnu.macho` with Apple's
 kernelcache (or takes `--kernel-kc FILE`), writes the manifest and checks the set:
 
@@ -223,7 +223,7 @@ runtime/build.sh --test           # Linux: the loader, xnuhost and display tests
 `llvm-strip --strip-all`, checks that it is a PIE for `/system/bin/linker64` with no `.symtab` and no DWARF section (`.debug_info`, `.debug_line`, ...; Rust's small allocated `.debug_gdb_scripts` stays),
 and puts it in the package as `bin/oneios-tool` (it then goes through the package's elf-check and the Apple-file check
 like every other file) and beside it as `out/release/oneios-tool-VERSION-android-arm64` with its `.sha256` (the same
-bytes). `ONEIOS_TOOL_ANDROID=PATH` takes a binary built elsewhere; `CARGO_TARGET_DIR` is honoured. The OneOS app runs
+bytes). `ONEIOS_TOOL_ANDROID=PATH` takes a binary built elsewhere; `CARGO_TARGET_DIR` is honoured. The NarceOS app runs
 it as root from the staged runtime (`oneios_root.sh tool`, [oneos/interface.md](../oneos/interface.md) section 9).
 The first build of the Android target took 23 min on this 4-CPU PC with `-j 2` (the Mac: 26 s); later package runs
 reuse cargo's build. `runtime/package/test.sh` checks that the package lists `bin/oneios-tool` with mode 0755 and that
@@ -1141,7 +1141,7 @@ together. File:line needs the kernel's DWARF: the object files of the build tree
 `llvm-symbolizer` on three Linux-built kernels; **not yet run on a panic log from the phone** (README "sym
 kernel": the address rules, the comparison, what was not run).
 
-**On the phone itself: `oneios-tool serve` (2026-11-15).** The OneOS app runs the iOS steps on the phone through one
+**On the phone itself: `oneios-tool serve` (2026-11-15).** The NarceOS app runs the iOS steps on the phone through one
 process it starts as root once per flow: a request per line on standard input, JSON lines back (progress with
 bytes, percent and ETA, the room needed, a refusal's reason in plain words). One request runs at a time, the others
 wait; a request is stopped by a `cancel` request, by the end of the app's pipe, by SIGTERM or by the idle timeout,

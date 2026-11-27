@@ -127,7 +127,7 @@ internal object OneiosActions {
     /**
      * The image step (docs/oneios.md, "Make iOS image"): Make iOS image, after saying what it downloads from Apple,
      * the room it needs at its peak and this phone's free room ([makeImage]); or, as the other button, I have the
-     * file (the picker). Nothing in it needs a PC. OneOS never ships the image set: this phone makes it from Apple's
+     * file (the picker). Nothing in it needs a PC. NarceOS never ships the image set: this phone makes it from Apple's
      * own files, for its owner.
      */
     fun askImage(a: AppCompatActivity, picker: OneiosPicker) = makeImage(a, picker)
@@ -137,12 +137,29 @@ internal object OneiosActions {
      * the free room it needs while it builds ([OneiosTool.MAKE_IMAGE_ROOM_BYTES]; the tool checks the exact room
      * itself before it downloads anything) and the room this phone has now. With [picker], the dialog offers the
      * picker for an image set the user already has. While the flow runs, its screen opens instead.
+     * The NarceOS restore needs the IPSW, the SAP key and the SAP password file first ([NarcePrefs]);
+     * without them the Restore files screen opens and nothing is built.
      */
     fun makeImage(a: AppCompatActivity, picker: OneiosPicker? = null) {
         if (OneiosToolJob.state.busy) {
             a.startActivity(OneiosToolActivity.intent(a))
             return
         }
+        // NarceOS's Restore files first: the same three the Reboot into iOS action asks for. The
+        // image build needs Apple's IPSW as its source, so it must not start without it.
+        val np = NarcePrefs.of(a)
+        val inputs = NarcePrefs.inputs(np)
+        if (!inputs.ready) {
+            AlertDialog.Builder(a)
+                .setTitle("NarceOS needs three files")
+                .setMessage("${inputs.problem()}\n\nSet the IPSW, the SAP key and the SAP password file on Restore files first.")
+                .setPositiveButton("Restore files") { _, _ -> a.startActivity(NarceActivity.intent(a).putExtra(NarceActivity.SCREEN, "unlock")) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+        OneiosChoices.narce = inputs
+        OneiosChoices.ipswPath = inputs.ipswPath
         val free = runCatching { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes }.getOrNull()
         val text = buildString {
             append(a.getString(R.string.oneios_make_image_confirm, Units.bytes(OneiosTool.MAKE_IMAGE_DOWNLOAD_BYTES), Units.bytes(OneiosTool.MAKE_IMAGE_ROOM_BYTES)))
@@ -154,9 +171,9 @@ internal object OneiosActions {
         val d = AlertDialog.Builder(a).setTitle(R.string.oneios_make_image).setMessage(text)
             .setPositiveButton(R.string.oneios_make_image_start) { _, _ ->
                 // NarceOS's choices (Features, installers, own IPSW) are read from their preferences at the start.
-                val np = a.getSharedPreferences("narce", android.content.Context.MODE_PRIVATE)
                 OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), np.getStringSet("stores", emptySet()).orEmpty())
-                OneiosChoices.ipswPath = np.getString("ipsw_path", null)
+                OneiosChoices.ipswPath = inputs.ipswPath
+                OneiosChoices.narce = inputs
                 OneiosToolActivity.start(a, OneiosToolJob.Flow.MAKE_IMAGE)
             }
             .setNegativeButton(android.R.string.cancel, null)

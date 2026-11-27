@@ -2390,7 +2390,7 @@ oneios-tool app dir                      # the checkout's path alone (for script
 - `install` prints the APK's size, SHA-256 and certificate, then asks the phone: root first, no session open,
   and **the installed app's certificate must be the APK's**. If it is not, the install is refused with the reason:
   the tool never uninstalls (that wipes the app's data). `--release VERSION` downloads
-  `OneOS-oneios-VERSION-debug.apk` and its `.sha256` from the prerelease `oneios-VERSION` with
+  `NarceOS-oneios-VERSION-debug.apk` and its `.sha256` from the prerelease `oneios-VERSION` with
   `gh release download` (`GH` names the program) and checks the one against the other first.
 - `stage-scripts` is for sessions started without the app (`docs/newtodo.md` step 4): each of the three files is
   pushed, copied to `NAME.part` in the stage as root (`root:root`, mode 0700) and moved into place, so what was

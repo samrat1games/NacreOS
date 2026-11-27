@@ -445,7 +445,7 @@ fn download_release(version: &str, repo: &str, into: &Path) -> Result<PathBuf> {
     plain(repo, "the repository")?;
     fs::create_dir_all(into).with_context(|| into.display().to_string())?;
     let gh = std::env::var("GH").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| "gh".into());
-    let name = format!("OneOS-oneios-{version}-debug.apk");
+    let name = format!("NarceOS-oneios-{version}-debug.apk");
     let tag = format!("oneios-{version}");
     println!("gh release download {tag} --repo {repo} ({name})");
     let status = Command::new(&gh)
