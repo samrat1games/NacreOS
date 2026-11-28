@@ -16,6 +16,10 @@ jobs:
             set -eu
             K=/opt/ddk/kdir/$(ls /opt/ddk/kdir | head -1)
             export PATH=$(ls -d /opt/ddk/clang/clang-* | head -1)/bin:$PATH
+            if test -f "$K/Module.symvers"; then
+              echo "SYMVERS-SIZE $(wc -c < "$K/Module.symvers")"
+              grep -E "[[:space:]](__kmalloc|dma_buf_export|dma_buf_fd|dma_sync_sg_for_cpu|shmem_read_mapping_page_gfp|register_kprobe)[[:space:]]" "$K/Module.symvers" || true
+            else echo "SYMVERS-MISSING"; fi
             printf "#define UTS_RELEASE \"5.10.236-android12-9-32140295-abX806BXXSBEZE1\"\n" > "$K/include/generated/utsrelease.h"
             mkdir /tmp/module
             cp /src/udmabuf.c /tmp/module/udmabuf.c
