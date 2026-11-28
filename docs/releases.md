@@ -138,9 +138,10 @@ placeholder), `kernel` (null without one). `files` lists every file except `runt
 - `N.N.N` (semantic versioning) for releases, `N.N.N-suffix` for pre-releases (`0.1.0-rc1`); the tag is `v` + version.
 - A tag push is the whole release: the tag fires `release.yml` and every job after it runs by itself; a hand
   `workflow run` dispatch only picks the runtime or the APK alone.
-- The APK's versionName and versionCode need no hand bump: `app-android/app/build.gradle.kts` reads the fork's git
-  history (the commits since OneiOS 0.1.10's fork commit on top of 143 for the code, the same count in the name's
-  patch number), and the apk step only checks the code grew past 143 (`AppUpdate` compares codes).
+- The APK's versionName and versionCode need no hand bump: `app-android/app/build.gradle.kts` reads the count of
+  commits since NarceOS 0.5.14 (143, `1b17c68`): the code is 143 + that count, the name is 0.5.<14 + the count>. The
+  base is in this repository's history, and the apk job fetches the full history; a shallow checkout falls back to
+  0.5.14 (143), which the apk step accepts only as the floor (`AppUpdate` compares codes).
 - The CI caches the pinned NDK, the Rust toolchain and cargo between runs (`actions/cache`): the first run after a
   change to the pin or `Cargo.lock` saves them, the next runs restore in seconds and skip the installs.
 - 0.x while nothing boots. The minor number goes up when the session ABI, the image format or the kernel-to-booter

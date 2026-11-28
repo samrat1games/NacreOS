@@ -547,13 +547,12 @@ android {
         // 0.5.00 (129, published 11-13): every system on the S23 family (SM8550, HIDL audio HAL) plays A2DP through
         // the vendor's Bluetooth module with offload off, as One UI does; 0.4.99's bridge got the session but the
         // offload path failed with -38 (ColorOS 7eeafc87, 5528e31a; Pixel e353ca45). Not tried yet.
-        // oneios channel (akshaynexus/OneOS). The version reads the git history (automated 2026-11-16; it was
-        // hand-set after every upstream merge: 0.5.14 (143) was upstream OneOS 0.5.13 (142) merged into oneios).
-        // versionCode counts the commits since OneiOS 0.1.10's fork commit (bb1ef38) on top of 143: it grows with
-        // every commit on oneios, and AppUpdate only compares codes. The name is 0.5.<14 + the same count>.
-        // In a checkout without that history (a shallow clone): the last released values, so a build is never
-        // older than what it carries.
-        val versionBase = "bb1ef384e594125fb6f79be6eace3ebfbd354c46" // OneOS #10's merge: OneiOS 0.1.10's fork commit
+        // oneios channel (akshaynexus/OneOS). The version reads the git history. The epoch is NarceOS 0.5.14
+        // (versionCode 143), the last APK released before this base: versionCode is 143 + the commits since it and
+        // the name is 0.5.<14 + the same count>, so every commit grows both and AppUpdate only compares codes. The
+        // base is in this repository's history, and the APK job checks out the full history (fetch-depth: 0); in a
+        // shallow checkout the last released values are used, so a build is never older than what it carries.
+        val versionBase = "1b17c680aa33a7fbdaca6b42545887766f602ce2" // NarceOS 0.5.14 (143), the version epoch
         val commitsSinceBase = try {
             val p = ProcessBuilder("git", "rev-list", "--count", "$versionBase..HEAD")
                 .redirectErrorStream(true)
