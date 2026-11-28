@@ -4,6 +4,25 @@ on:
 permissions:
   contents: read
 jobs:
+  runtime-candidate:
+    needs: frame-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Android NDK
+        run: |
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)
+          set +o pipefail
+          yes | "$sdkmanager" --install 'ndk;28.2.13676358' >/dev/null
+      - name: Get pinned GPU renderer
+        run: scripts/setup/get-references.sh virglrenderer
+      - name: Build experimental xnuhost with 3D
+        run: |
+          make -j2 -C runtime/xnuhost NDK="$ANDROID_HOME/ndk/28.2.13676358" build/android/xnuhost
+          test -s runtime/xnuhost/build/android/xnuhost
+          sha256sum runtime/xnuhost/build/android/xnuhost
+          gzip -c runtime/xnuhost/build/android/xnuhost | base64 -w 76 | sed 's/^/XNUDATA:/'
   frame-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
