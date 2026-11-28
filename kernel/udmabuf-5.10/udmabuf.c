@@ -21,6 +21,8 @@ static const size_t size_limit_mb = 64; /* total dmabuf size, in megabytes  */
 static bool (*udma_shmem_mapping)(struct address_space *mapping);
 static long (*udma_memfd_fcntl)(struct file *file, unsigned int cmd,
 				unsigned long arg);
+static bool verify_only = true;
+module_param(verify_only, bool, 0400);
 
 struct udmabuf {
 	pgoff_t pagecount;
@@ -341,6 +343,11 @@ static int __init udmabuf_dev_init(void)
 	unsigned long (*lookup)(const char *name);
 	struct kprobe probe = { .symbol_name = "kallsyms_lookup_name" };
 
+	/* Default to a loader/ABI check: no probes or devices are registered. */
+	if (verify_only) {
+		pr_info("udmabuf: ABI check reached init; leaving without changes\n");
+		return -ECANCELED;
+	}
 	ret = register_kprobe(&probe);
 	if (ret)
 		return ret;
