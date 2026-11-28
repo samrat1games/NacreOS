@@ -4,6 +4,12 @@ Owner: fable-gpu. Date: 2026-11-10. The Metal path of OneiOS, as Droid-VM runs i
 Metal plug-in runs Turnip, Turnip speaks the drm/msm protocol over virtio-gpu's DRM native context, and the host
 serves that protocol on `/dev/kgsl-3d0` with Droid-VM's `drm2kgsl`.
 
+**Galaxy Tab S8+ test, 2026-11-28.** SM-X806B, stock 5.10.236: `CONFIG_UDMABUF` was disabled and the
+guest saw 2D only. The experimental `kernel/udmabuf-5.10` module was loaded for this boot after an ABI-only
+probe; `gpuctl probe`, all four `routes` imports and `gpuctl submit` passed on Adreno 730 (zero GPU faults).
+The guest then reported a DRM native context. Its first frame and a working iOS interface remain unverified.
+The module is not persistent and disappears at reboot; the temporary root must also be restored.
+
 **State, plainly.** The host side is written, builds for Android and passes its tests on the PC. On the phone only
 `gpuctl` has run (2026-11-11, runtime 0.1.3, as root from the fork's Hardware checks): KGSL opened, the context and
 `GET_PARAM` worked, and the first buffer import failed with ENOMEM. The cause was found in Samsung's KGSL source and is

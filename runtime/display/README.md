@@ -60,7 +60,8 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   layer (the log says `the frame is the panel's size: shown 1:1, not scaled`). A frame of another size (a
   mismatch: an override on xnuhost's side, or a panel that stayed in a lower mode) is scaled by the compositor
   to the largest rectangle of its aspect, centred, over a black layer that fills the bars (1320x2868 on
-  1440x3120: 1436x3120 at x = 2). Both layers are at the top of the built-in display's stack.
+  1440x3120: 1436x3120 at x = 2). The frame is above the boot screen; the black background is below it,
+  so it cannot hide the boot screen while the first iOS frame is pending.
 - **The panel.** The modes come from surfaceflinger (`DisplayControl`, the way scrcpy reads them): the active
   one, and the native one, which is the largest the panel has at its highest refresh rate. With `--takeover` (a
   session: system_server is gone) a panel that One UI left in a lower mode (FHD+ 1080x2340 is One UI's default

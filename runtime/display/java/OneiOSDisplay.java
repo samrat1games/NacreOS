@@ -24,6 +24,9 @@ public final class OneiOSDisplay {
     private static final String[] DATASPACE_NAMES = {"auto", "unknown", "srgb", "p3", "scrgb", "scrgb-linear"};
     private static final int[] DATASPACES = {-1, 0, 142671872, 143261696, 411107328, 406913024};
     private static final int TOP = Integer.MAX_VALUE - 1;
+    // Keep the letterbox beneath the boot layer (2,000,000,000). The frame
+    // remains above it, and the bars become visible when the boot layer exits.
+    static final int BACKGROUND = 1_999_999_999;
     private static Class<?> SC, TX;
 
     private static void log(String line) { System.err.println("oneios-display: " + line); }
@@ -113,7 +116,7 @@ public final class OneiOSDisplay {
                 back = layer("OneiOS display background");
                 backQueue = queue("OneiOS display background", back, panel[0], panel[1], RGBX_8888);
                 backSurface = backQueue.getClass().getMethod("createSurface").invoke(backQueue);
-                place(transaction, back, TOP - 1);
+                place(transaction, back, BACKGROUND);
                 tx(transaction, "apply", new Class<?>[]{});
                 Class<?> rect = Class.forName("android.graphics.Rect");
                 Object canvas = backSurface.getClass().getMethod("lockCanvas", rect).invoke(backSurface, (Object) null);

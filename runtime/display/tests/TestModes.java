@@ -9,6 +9,8 @@ public final class TestModes {
     }
 
     public static void main(String[] args) {
+        check(OneiOSDisplay.BACKGROUND < 2_000_000_000 && OneiOSDisplay.BACKGROUND > 0,
+              "letterbox stays below the boot layer while covering normal windows");
         // the S24 Ultra's kind of list: three sizes, several rates each; One UI at FHD+ (id 5)
         int[] ids = {1, 2, 3, 4, 5, 6, 7}, w = {1440, 1440, 1440, 1080, 1080, 720, 1080}, h = {3120, 3120, 3120, 2340, 2340, 1560, 2340},
               hz = {60, 120, 24, 60, 120, 120, 24};
