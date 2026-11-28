@@ -64,19 +64,25 @@ Both are a zstd-compressed tar with a manifest at the top: `runtime.json` or `ma
 `xnuhost` (its path) and `image_formats` (the image formats it boots). The exact schema is in OneiOS's
 `oneos/interface.md`; the image side follows OneiOS's `docs/image-format.md` once that exists.
 
-## Scope: every Samsung Galaxy, mainly the S24 Ultra
+## Scope: every Samsung Galaxy host, iPhone 11 image
 
-NarceOS is one GSI-style build: `OneiosSystem.offeredOn(profile, isSamsung)` (`core/model/.../Oneios.kt`) is
-true for every enabled profile in `Profiles.BUILT_IN`, and for a Samsung phone whose model the table does not
-carry yet (`Profile == null`, `DeviceFacts.isSamsung`). The card is last in Choose a system, marked
-Experimental, and is offered on all of them. On the S24 Ultra (`s-ultra-8650`: SM-S928, e3q, SM8650) the switch
-needs a tick every time ("I understand that iOS 27 (OneiOS) is experimental..."), like an untested profile. The
-owner (2026-11-16, and the all-Samsung request): every other Galaxy is **warned, not refused** — the switch
-prints what to expect and goes on, the setup flows as usual, and the switch's confirm has a third box ("mainly
-tested and working on the Galaxy S24 Ultra 5G (SM-S928B); on this phone it may be unstable, miss pieces, or not
-come back to One UI"). `oneios_switch.sh` keeps its own warning for a non-SM-S928/e3q/SM8650 model; nothing in it
-refuses one. A non-Samsung ARM64 phone is outside the offering: the runtime's drivers and defaults are Samsung's,
-so it may be unstable, half-working, or not come back.
+NarceOS is one GSI-style build. `OneiosSystem.offeredOn(profile, isSamsung)`
+(`core/model/.../Oneios.kt`) is true for every enabled profile in `Profiles.BUILT_IN`, and for a Samsung phone
+whose model the table does not carry yet (`Profile == null`, `DeviceFacts.isSamsung`). The home device is the
+S24 Ultra (`s-ultra-8650`: SM-S928, e3q, SM8650); every other Galaxy is **warned, not refused**, and
+`oneios_switch.sh` keeps its own warning for a non-SM-S928/e3q/SM8650 model. A non-Samsung ARM64 phone is
+outside the offering: the runtime's drivers and defaults are Samsung's, so it may be unstable, half-working, or
+not come back.
+
+The app now offers **iOS only**: the Android systems are gone from Choose a system and from NarceOS's home
+(`SystemsActivity` builds one card, the iOS entry). The old Android screens and scripts stay in the tree for the
+legacy flows, but the chooser never lists them.
+
+The restore target is **iPhone 11** (`iPhone12,1`) and the IPSW picker accepts **any `.ipsw`**, so any iOS build
+Apple signed for that phone can be chosen. The kernel profile shipped in this tree is still
+`kernel/profiles/iphone18-2-ios27.md` (iPhone18,2, iOS 27), so a non-iPhone18,2/iOS 27 IPSW is experimental and
+will not boot until a matching profile and kernel exist. The screen says Experimental; it does not claim the
+runtime has that profile yet.
 
 It is not an `ImageRef`: it has no Android SDK, no `system.raw`, no package set and no guard jars, so none of the
 Android guests' tables, pins or tests know it.
@@ -84,19 +90,24 @@ Android guests' tables, pins or tests know it.
 ## In the app
 
 The iOS card opens **NarceOS** (`NarceActivity`), the app's own home for it (the APK's label is NarceOS too).
-It is laid out like iOS's Restore screen: **Reboot into iOS**, **Restore files**, **Set up iOS 27**, Features,
-This phone, Root mode, Diagnostics and the Android systems. **Restore files** is the one gate: it asks for
-Apple's **IPSW** (a `.ipsw`), the **SAP key** (an opaque string of at least 8 characters, kept in the app's
-preferences) and the **SAP password file** (a `.sap`, or the older `.sapkey`). The app stores paths root can read
-(internal storage: Download, Documents), shows them masked/short, and uploads nothing. **Reboot into iOS** and
-**Make iOS image** both refuse to start until all three are set (`NarceUnlock.Inputs.ready`; `NarceUnlockTest`
-covers the rules); the Make iOS image request still sends only the IPSW as `source`, because `make-image`'s
-parser rejects unknown keys. The SAP key and file are the app's restore credentials, not a new root protocol.
+It is a **Material You** screen: Android's dynamic tonal palette (`system_accent1_*`, `system_neutral*_*`), 28 dp
+tonal cards, pill buttons and tonal icon circles; it follows the wallpaper and light/dark mode. The home is
+**Reboot into iOS**, **Restore files**, **Set up iOS**, Features, This phone, Root mode and Diagnostics. There is
+no Android systems row.
 
-The iOS flow has the Android systems' screens, in their order: **pick** (Choose a system), **download or
-import** and **prepare** (Set up iOS 27, as Setting up), **switch** (the system's page, the Switch confirm, the
-switching screen), **return** (Last session on the system's page, Session logs). They reuse the Android flow's
-layouts and widgets, not copies of them: `activity_setup_progress`, `setup_progress_screen`, `setup_artwork` and
+**Restore files** is the one gate: the **IPSW** is required (a `.ipsw`, any iOS build for the iPhone 11); the
+**SEP key** (an opaque string, optional) and the **SEP password file** (a `.sep` or `.sepkey`; the older `.sap`
+and `.sapkey` still work) are optional and can both stay empty. The app stores paths root can read (internal
+storage: Download, Documents), shows the key masked, and uploads nothing. **Reboot into iOS** and **Make iOS
+image** both refuse to start until the IPSW is set and any chosen SEP value is valid (`NarceUnlock.Inputs.ready`;
+`NarceUnlockTest` covers the rules). The Make iOS image request still sends only the IPSW as `source`, because
+`make-image`'s parser rejects unknown keys. The SEP key and file are the app's restore credentials, not a new root
+protocol.
+
+The iOS flow reuses the Android flow's screens and widgets, in their order: **pick** (Choose a system, now the
+one iOS card), **download or import** and **prepare** (Set up iOS 27, as Setting up), **switch** (the system's
+page, the Switch confirm, the switching screen), **return** (Last session on the system's page, Session logs).
+They reuse the Android flow's layouts and widgets, not copies of them: `activity_setup_progress`, `setup_progress_screen`, `setup_artwork` and
 `setup_actions` (Setting up), `activity_environment`, `environment_artwork` and `environment_action` (a system's
 page), `dialog_switch`, `home_way_tile` and `home_switch_ack` (the Switch confirm), `activity_boot_progress` (the
 boot screen), and `PrebootCards`, `Cards.tileGrid`, `Cards.row`, `StepRingDrawable` and the step icons. The

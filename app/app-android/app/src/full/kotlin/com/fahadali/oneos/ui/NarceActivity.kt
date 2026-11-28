@@ -3,9 +3,11 @@ package com.fahadali.oneos.ui
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -14,6 +16,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -24,15 +27,17 @@ import com.fahadali.oneos.core.model.NarceUnlock
 import com.fahadali.oneos.core.model.OneiosChoices
 
 /**
- * NarceOS's home for iOS 27, laid out like iOS's own Restore screen: Reboot into iOS, the three
- * Restore files (IPSW, SAP key, SAP password file), Features (MobileGestalt), Root mode,
- * Diagnostics and the Android systems. One activity, five screens ([SCREEN]); the views are built
- * here so it needs no layout file.
+ * NarceOS's Material You home for the iPhone 11 image: Reboot into iOS, the Restore files (the IPSW
+ * and the optional SEP key and SEP password file), Features, This phone, Root mode and Diagnostics.
+ * The Android systems are not offered here; the chooser is iOS only.
+ *
+ * The palette is Android's dynamic tonal palette (`system_accent1_*`, `system_neutral*_*`), so the
+ * screen takes its colours from the wallpaper on Android 12+ and keeps Material 3's shapes: 28 dp
+ * cards, pill buttons and tonal icon circles.
  *
  * Choices live in the `narce` preferences ([NarcePrefs]) and in [OneiosChoices], which the next
  * Make iOS image sends to the tool as `--feature` / `--store`. Reboot into iOS and Make iOS image
- * both refuse to start until [NarceUnlock.Inputs.ready]: the IPSW, the SAP key and the SAP password
- * file are the three things the restore asks for. They stay on the phone.
+ * both refuse to start until [NarceUnlock.Inputs.ready]: the IPSW is required, SEP is optional.
  */
 class NarceActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
@@ -53,17 +58,17 @@ class NarceActivity : AppCompatActivity() {
         }
     }
 
-    private val pickSap = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    private val pickSep = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val name = displayName(uri)
             val path = OneiosChoices.pathOf(uri.toString())
             if (path == null) {
-                toast("Pick the SAP file from internal storage (Download, Documents): root cannot read other places.")
-            } else if (!NarceUnlock.isSapFile(path)) {
-                toast("The SAP password file must end in .sap.")
+                toast("Pick the SEP file from internal storage (Download, Documents): root cannot read other places.")
+            } else if (!NarceUnlock.isSepFile(path)) {
+                toast("The SEP password file must end in .sep (or .sepkey).")
             } else {
-                NarcePrefs.setSapPassword(prefs, path, name)
+                NarcePrefs.setSepPassword(prefs, path, name)
             }
             render()
         }
@@ -72,11 +77,19 @@ class NarceActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = NarcePrefs.of(this)
-        column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(56), dp(20), dp(24)) }
+        column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(40), dp(20), dp(36))
+        }
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(if (night) Color.BLACK else 0xFFF4F4F8.toInt())
+            isFillViewport = true
+            setBackgroundColor(background)
             addView(column)
         })
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        window.decorView.systemUiVisibility =
+            if (night) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         render()
     }
 
@@ -112,22 +125,37 @@ class NarceActivity : AppCompatActivity() {
 
     private fun home() {
         val inputs = NarcePrefs.inputs(prefs)
-        header("NarceOS", "Restore iOS 27 on this Samsung, then come back to One UI.")
+        header("NarceOS", "iPhone 11 · any iOS build · Material You")
+        hero(inputs)
         card(
-            row("▶", "Reboot into iOS", "Switch to iOS 27 and come back to Android the same way") { start() },
-            row("🔑", "Restore files", inputs.summary()) { open("unlock") },
-            row("⬇", "Set up iOS 27", "Download the OneiOS runtime, then import the image set") {
+            row("↻", "Restore files", inputs.summary()) { open("unlock") },
+            row("↓", "Set up iOS", "Download the OneiOS runtime, then import the image set") {
                 startActivity(OneiosSetupActivity.intent(this))
             },
-            row("⚙", "Features", "MobileGestalt: iPad mode, Dynamic Island, Always-On, Stage Manager") { open("features") },
-            row("◉", "This phone", "What NarceOS's runtime can see on this Galaxy") { open("device") },
+            row("✦", "Features", "Dynamic Island, Always-On, Stage Manager") { open("features") },
+            row("◉", "This phone", "What the runtime sees on this Galaxy") { open("device") },
             row("#", "Root mode", "Permanent root, or temporary root that ends at the next reboot") { open("root") },
-            row("✚", "Diagnostics", "Hardware checks of this phone") { startActivity(Intent(this, OneiosChecksActivity::class.java)) },
-            row("▤", "Android systems", "NarceOS's switcher: ColorOS, HyperOS, Pixel, LineageOS and more") {
-                startActivity(Intent(this, MainActivity::class.java))
-            },
+            row("+", "Diagnostics", "Hardware checks of this phone") { startActivity(Intent(this, OneiosChecksActivity::class.java)) },
         )
-        footer("NarceOS · iOS 27.0.1 (24A446) · every Samsung Galaxy model, experimental")
+        footer("NarceOS · ${NarceUnlock.TARGET_NAME} (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS · experimental")
+    }
+
+    /** The tonal hero card: the phone, the promise and the one action. */
+    private fun hero(inputs: NarceUnlock.Inputs) {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(container, 32)
+            setPadding(dp(22), dp(22), dp(22), dp(22))
+            elevation = dp(1).toFloat()
+        }
+        c.addView(text(NarceUnlock.TARGET_NAME, 30f, true, onContainer))
+        c.addView(text("Any iOS build · restore from IPSW", 14f, false, onContainer).apply { setPadding(0, dp(4), 0, 0) })
+        c.addView(text(inputs.summary(), 13f, false, onContainer).apply {
+            setPadding(0, dp(14), 0, 0)
+            alpha = 0.8f
+        })
+        c.addView(pillButton("Reboot into iOS") { start() })
+        addCard(c)
     }
 
     private fun features() {
@@ -145,25 +173,24 @@ class NarceActivity : AppCompatActivity() {
         footer("Not verified in a running guest: the keys are inferred (see userland/config/features).")
     }
 
-    /** The three files the restore needs, and the same installers the IPSW screen had. */
+    /** The IPSW (required) and the two optional SEP rows, plus the installers the old IPSW screen had. */
     private fun unlock() {
-        header("Restore files", "NarceOS needs these three before it can reboot into iOS. They stay on this phone.")
+        header("Restore files", "The iPhone 11 IPSW is required. SEP is optional: leave both SEP rows empty if you do not have them.")
         val inputs = NarcePrefs.inputs(prefs)
         val ipswName = NarcePrefs.ipswName(prefs)
-        val sapName = NarcePrefs.sapFileName(prefs)
+        val sepName = NarcePrefs.sepFileName(prefs)
         card(
-            row("⬇", if (ipswName == null) "Choose IPSW" else "IPSW: $ipswName",
-                "Apple's iOS 27.0.1 (24A446) .ipsw") { pickIpsw.launch(arrayOf("*/*")) },
-            row("🔑", NarceUnlock.maskedKey(inputs.sapKey)?.let { "SAP key: $it" } ?: "Enter SAP key",
-                "The key the restore uses (at least ${NarceUnlock.MIN_KEY_LENGTH} characters)") { askSapKey() },
-            row("📄", if (sapName == null) "Choose SAP password file" else "SAP password: $sapName",
-                "A .sap file with the password") { pickSap.launch(arrayOf("*/*")) },
+            row("↓", if (ipswName == null) "Choose IPSW" else "IPSW: $ipswName",
+                "iPhone 11 (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS .ipsw") { pickIpsw.launch(arrayOf("*/*")) },
+            row("◇", NarceUnlock.maskedKey(inputs.sepKey)?.let { "SEP key: $it" } ?: "SEP key · optional",
+                "Only if your restore has one (at least ${NarceUnlock.MIN_KEY_LENGTH} characters)") { askSepKey() },
+            row("▧", if (sepName == null) "SEP password file · optional" else "SEP password: $sepName",
+                "A .sep file with the password; leave empty to skip") { pickSep.launch(arrayOf("*/*")) },
         )
         val problem = inputs.problem()
-        header(if (problem == null) "Ready" else "Not ready yet", problem ?: "All three are set. Reboot into iOS is enabled.")
-        if (problem == null) card(
-            row("▶", "Reboot into iOS", "Switch to iOS 27 and come back to Android the same way") { start() },
-        )
+        header(if (problem == null) "Ready" else "Not ready yet",
+            problem ?: "The IPSW is set. Reboot into iOS is enabled; SEP can stay empty.")
+        if (problem == null) card(pillButton("Reboot into iOS") { start() })
         footer("Root reads the files from internal storage (Download, Documents). Nothing is uploaded.")
 
         header("Installers", "TrollStore any time; Sileo and Zebra switch each other off; two at most.")
@@ -173,11 +200,11 @@ class NarceActivity : AppCompatActivity() {
         }.toTypedArray())
     }
 
-    private fun askSapKey() {
+    private fun askSepKey() {
         val input = EditText(this).apply {
-            hint = "SAP key"
+            hint = "SEP key (optional)"
             isSingleLine = true
-            setText(prefs.getString(NarceUnlock.KEY_SAP_KEY, ""))
+            setText(prefs.getString(NarceUnlock.KEY_SEP_KEY, ""))
         }
         val frame = FrameLayout(this).apply {
             val d = dp(24)
@@ -185,16 +212,16 @@ class NarceActivity : AppCompatActivity() {
             addView(input)
         }
         AlertDialog.Builder(this)
-            .setTitle("SAP key")
-            .setMessage("The key the restore uses. It stays on this phone and is never sent anywhere.")
+            .setTitle("SEP key")
+            .setMessage("Optional. Leave it empty to skip SEP. It stays on this phone and is never sent anywhere.")
             .setView(frame)
             .setPositiveButton("Save") { _, _ ->
                 val key = NarceUnlock.normaliseKey(input.text?.toString())
                 val problem = NarceUnlock.keyProblem(key)
-                if (problem != null) toast(problem) else NarcePrefs.setSapKey(prefs, key)
+                if (problem != null) toast(problem) else NarcePrefs.setSepKey(prefs, key)
                 render()
             }
-            .setNeutralButton("Clear") { _, _ -> NarcePrefs.setSapKey(prefs, null); render() }
+            .setNeutralButton("Clear") { _, _ -> NarcePrefs.setSepKey(prefs, null); render() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -215,7 +242,7 @@ class NarceActivity : AppCompatActivity() {
     }.getOrDefault("")
 
     private fun device() {
-        header("This phone", "NarceOS is one GSI-style build for every Samsung Galaxy; the runtime tunes what it can from here.")
+        header("This phone", "iPhone 11 is the restore target. This Galaxy is the host that runs the image; the runtime tunes what it can from here.")
         val soc = if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else android.os.Build.HARDWARE
         val touch = sh("grep -i -m1 -E 'Name=.*(touch|fts|sec)' /proc/bus/input/devices").substringAfter("Name=").trim('"', ' ')
         val wifi = sh("grep -m1 -E 'DRIVER|MODALIAS' /sys/class/net/wlan0/device/uevent 2>/dev/null")
@@ -233,14 +260,14 @@ class NarceActivity : AppCompatActivity() {
                 "same Adreno/KGSL family as the S24 Ultra, so the GPU default is left as-is; nothing here has run on this tablet yet"),
         )
         val match = known.firstOrNull { it.match }
-        fun r(a: String, b: String) = row("•", a, b.ifEmpty { "not found" }) {}
+        fun r(a: String, b: String) = row("·", a, b.ifEmpty { "not found" }) {}
         card(
             r("Model", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"),
             r("SoC", soc), r("Touch panel", touch), r("Wi-Fi", wifi), r("GPU", gpu ?: ""),
         )
         footer(when {
             match == null && samsung ->
-                "This is a Samsung Galaxy, so the same NarceOS build is offered here as on every Samsung model. This exact phone is not in the runtime's tuned table yet: the GPU, touch and panel defaults may be wrong, so try Reboot into iOS on a spare device and read xnuhost.log (oneios-tool ioslog)."
+                "This is a Samsung Galaxy. NarceOS uses the runtime's tuned defaults; this exact phone is not in the table yet, so try Reboot into iOS on a spare device and read xnuhost.log (oneios-tool ioslog)."
             match == null ->
                 "Not a Samsung Galaxy. The kernel runs on any ARM64 phone, but every driver, GPU and CPU default here is written for Samsung hardware, so iOS most likely will not boot."
             match.label.startsWith("Galaxy S24") -> "Matches the runtime's build (${match.label}): ${match.note}."
@@ -249,15 +276,27 @@ class NarceActivity : AppCompatActivity() {
     }
 
     private fun choice(title: String, sub: String, on: Boolean, pick: () -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { pick() }
-        addView(android.widget.RadioButton(context).apply { isChecked = on; isClickable = false })
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(56)
+        setPadding(0, dp(10), 0, dp(10))
+        foreground = ripple(primary)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { pick() }
+        addView(RadioButton(context).apply {
+            isChecked = on
+            isClickable = false
+            buttonTintList = ColorStateList.valueOf(primary)
+        })
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(title, 16f, true)); addView(text(sub, 13f, color = 0xFF777777.toInt()))
+            setPadding(dp(8), 0, 0, 0)
+            addView(text(title, 16f, true, onBackground))
+            addView(text(sub, 13f, false, muted))
         }, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
-    /** Reboot into iOS: the three Restore files first ([NarceUnlock.Inputs.ready]), then temporary root, then iOS 27's page. */
+    /** Reboot into iOS: the IPSW first ([NarceUnlock.Inputs.ready]), then temporary root, then iOS's page. */
     private fun start() {
         val inputs = NarcePrefs.inputs(prefs)
         OneiosChoices.narce = inputs
@@ -265,8 +304,8 @@ class NarceActivity : AppCompatActivity() {
         val problem = inputs.problem()
         if (problem != null) {
             AlertDialog.Builder(this)
-                .setTitle("NarceOS needs three files")
-                .setMessage("$problem\n\nSet the IPSW, the SAP key and the SAP password file on Restore files first.")
+                .setTitle("NarceOS needs an IPSW")
+                .setMessage("$problem\n\nSet the iPhone 11 IPSW on Restore files first. SEP is optional.")
                 .setPositiveButton("Restore files") { _, _ -> open("unlock") }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -297,47 +336,125 @@ class NarceActivity : AppCompatActivity() {
 
     private fun toast(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
 
+    // ---- Material You palette ----
+    private fun color(id: Int): Int = getColor(id)
+    private val background get() = color(if (night) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_10)
+    private val cardColor get() = color(if (night) android.R.color.system_neutral2_700 else android.R.color.system_neutral1_0)
+    private val onBackground get() = color(if (night) android.R.color.system_neutral1_10 else android.R.color.system_neutral1_900)
+    private val muted get() = color(if (night) android.R.color.system_neutral2_200 else android.R.color.system_neutral2_600)
+    private val primary get() = color(if (night) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
+    private val onPrimary get() = color(if (night) android.R.color.system_accent1_900 else android.R.color.system_accent1_0)
+    private val container get() = color(if (night) android.R.color.system_accent1_900 else android.R.color.system_accent1_100)
+    private val onContainer get() = color(if (night) android.R.color.system_accent1_100 else android.R.color.system_accent1_900)
+
     // ---- views ----
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
     private fun text(t: String, size: Float, bold: Boolean = false, color: Int? = null) = TextView(this).apply {
-        text = t; textSize = size; if (bold) setTypeface(null, Typeface.BOLD)
-        setTextColor(color ?: if (night) Color.WHITE else Color.BLACK)
+        text = t
+        textSize = size
+        if (bold) setTypeface(null, Typeface.BOLD)
+        setTextColor(color ?: onBackground)
     }
 
     private fun header(title: String, sub: String) {
-        column.addView(text(title, 26f, true).apply { setPadding(0, dp(16), 0, 0) })
-        column.addView(text(sub, 17f, color = if (night) 0xFFBBBBBB.toInt() else 0xFF444444.toInt()).apply { setPadding(0, dp(2), 0, dp(14)) })
+        column.addView(text(title, 34f, true, onBackground).apply {
+            setPadding(0, dp(8), 0, 0)
+            letterSpacing = -0.02f
+        })
+        column.addView(text(sub, 15f, false, muted).apply { setPadding(0, dp(6), 0, dp(20)) })
     }
 
-    private fun footer(t: String) = column.addView(text(t, 12f, color = 0xFF888888.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
+    private fun footer(t: String) = column.addView(text(t, 12f, false, muted).apply {
+        gravity = Gravity.CENTER
+        setPadding(0, dp(18), 0, 0)
+    })
+
+    private fun rounded(fill: Int, radius: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radius).toFloat()
+        setColor(fill)
+    }
+
+    private fun ripple(tint: Int): RippleDrawable = RippleDrawable(
+        ColorStateList.valueOf(Color.argb(40, Color.red(tint), Color.green(tint), Color.blue(tint))),
+        null,
+        null,
+    )
+
+    private fun addCard(c: LinearLayout, marginBottom: Int = 14) {
+        column.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(marginBottom) })
+    }
 
     private fun card(vararg rows: View) {
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(if (night) 0xFF1C1C2E.toInt() else 0xFFE4E3F3.toInt()) }
-            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = rounded(cardColor, 28)
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            elevation = dp(1).toFloat()
         }
         rows.forEach { c.addView(it) }
-        column.addView(c)
+        addCard(c)
     }
 
     private fun row(icon: String, title: String, sub: String, onClick: () -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { onClick() }
-        addView(text(icon, 22f, color = 0xFF2F5BEA.toInt()).apply { width = dp(40) })
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(64)
+        setPadding(0, dp(8), 0, dp(8))
+        foreground = ripple(primary)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+        addView(TextView(context).apply {
+            text = icon
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(onContainer)
+            background = rounded(container, 20)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        })
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(title, 16f, true)); addView(text(sub, 13f, color = 0xFF777777.toInt()))
+            setPadding(dp(14), 0, dp(8), 0)
+            addView(text(title, 16f, true, onBackground))
+            addView(text(sub, 13f, false, muted))
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(text("›", 22f, color = 0xFF999999.toInt()))
+        addView(text("›", 24f, false, muted))
+    }
+
+    private fun pillButton(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 16f
+        gravity = Gravity.CENTER
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(onPrimary)
+        setPadding(dp(24), dp(14), dp(24), dp(14))
+        background = RippleDrawable(
+            ColorStateList.valueOf(Color.argb(50, 255, 255, 255)),
+            rounded(primary, 100),
+            null,
+        )
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) }
     }
 
     private fun toggle(title: String, sub: String?, on: Boolean, change: (Boolean) -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12))
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(56)
+        setPadding(0, dp(10), 0, dp(10))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(title, 16f, true)); if (sub != null) addView(text(sub, 13f, color = 0xFF777777.toInt()))
+            addView(text(title, 16f, true, onBackground))
+            if (sub != null) addView(text(sub, 13f, false, muted))
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(Switch(context).apply { isChecked = on; setOnCheckedChangeListener { _, v -> change(v) } })
+        addView(Switch(context).apply {
+            isChecked = on
+            thumbTintList = ColorStateList.valueOf(primary)
+            trackTintList = ColorStateList.valueOf(Color.argb(90, Color.red(primary), Color.green(primary), Color.blue(primary)))
+            setOnCheckedChangeListener { _, v -> change(v) }
+        })
     }
 
     companion object {

@@ -41,8 +41,9 @@ object OneiosChoices {
     var ipswPath: String? = null
 
     /**
-     * NarceOS's Restore files: the IPSW, the SAP key and the SAP password file ([NarceUnlock.Inputs]).
-     * The NarceOS screen fills it, and Make iOS image refuses to start until it is ready.
+     * NarceOS's Restore files: the iPhone 11 IPSW and the optional SEP key and SEP password file
+     * ([NarceUnlock.Inputs]). The NarceOS screen fills it, and Make iOS image refuses to start until
+     * the IPSW is ready.
      */
     @Volatile
     var narce: NarceUnlock.Inputs = NarceUnlock.Inputs()

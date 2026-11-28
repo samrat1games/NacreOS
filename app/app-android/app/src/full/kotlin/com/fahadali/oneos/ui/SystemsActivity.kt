@@ -437,7 +437,6 @@ class SystemsFragment : Fragment() {
 
         updateLine()
         val carousel = root.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.systems_carousel)
-        val available = p?.images().orEmpty()
         val st = check.result?.status
         val rememberedImage = EnvironmentNavigation.preparedImage(ctx)
         val setUpId = st?.marker?.takeIf { st.ours && it.profileId == p?.id }?.imageId
@@ -446,41 +445,10 @@ class SystemsFragment : Fragment() {
         val maintenance = rememberedImage?.let { ImageMaintenance.message(ctx, it, check.result) }
         val pickedId = p?.let { FixActions.pickedImage(ctx, it)?.id }
         val settingUpId = prep.image?.id?.takeIf { prep.busy }
-        // 0.5.27: HyperOS 4 Global has a card of its own, so the family's card leaves it out (except).
-        fun image(family: com.fahadali.oneos.core.model.SystemFamily, fallback: ImageRef, except: String? = null): ImageRef =
-            available.firstOrNull { it.family == family && it.id != except && it.id == setUpId }
-                ?: available.firstOrNull { it.family == family && it.id != except && it.id in st?.oldImages.orEmpty().values }
-                ?: rememberedImage?.takeIf { it.family == family && it.id != except && it.id == setUpId }
-                ?: available.firstOrNull { it.family == family && it.id != except } ?: fallback
-        val color = image(com.fahadali.oneos.core.model.SystemFamily.COLOROS, Images.FIND_N6)
-        val pixel = image(com.fahadali.oneos.core.model.SystemFamily.PIXEL, Images.PIXEL_YOGI)
-        val infinity = image(com.fahadali.oneos.core.model.SystemFamily.INFINITYX, Images.INFINITYX)
-        val hyper = image(com.fahadali.oneos.core.model.SystemFamily.HYPEROS, Images.HYPEROS_LHASA, except = Images.ID_HYPEROS_HONGKONG)
-        val hyperGlobal = Images.HYPEROS_HONGKONG
-        val nothing = image(com.fahadali.oneos.core.model.SystemFamily.NOTHING, Images.NOTHING_METROID)
-        val oxygen = image(com.fahadali.oneos.core.model.SystemFamily.OXYGENOS, Images.OXYGEN16)
-        val origin = image(com.fahadali.oneos.core.model.SystemFamily.ORIGINOS, Images.ORIGINOS7)
-        val lineage = image(com.fahadali.oneos.core.model.SystemFamily.LINEAGE, Images.LINEAGE24)
-        val oneui = image(com.fahadali.oneos.core.model.SystemFamily.ONEUI, Images.ONEUI95)
-        // OxygenOS 16 (Android 16, 0.4.67) only where the phone can take it (One UI 8), and first there.
-        val entries = listOfNotNull(
-            // HyperOS 4 Global (0.5.27, tested on the Galaxy A36) first, with its own artwork, on the phones that offer it.
-            CatalogEntry(hyperGlobal.shortName, hyperGlobal, R.drawable.os_hyperos_global, true).takeIf { available.any { it.id == hyperGlobal.id } },
-            CatalogEntry(oxygen.name, oxygen, R.drawable.os_oxygenos, true).takeIf { available.any { it.id == oxygen.id } },
-            // OriginOS 7 (0.4.73, experimental) only on its phones (the Snapdragon S23 to S26 series, the Exynos S24 and S24+, and Z Fold7/8).
-            CatalogEntry(origin.name, origin, R.drawable.os_originos, true).takeIf { available.any { it.id == origin.id } },
-            // LineageOS 24 (0.5.06, experimental) only on the phones that offer it.
-            CatalogEntry(lineage.name, lineage, R.drawable.os_lineage, true).takeIf { available.any { it.id == lineage.id } },
-            // One UI 9.5 (0.5.22, untested) only on the phones on One UI 9 that offer it.
-            CatalogEntry(oneui.name, oneui, R.drawable.os_oneui, true).takeIf { available.any { it.id == oneui.id } },
-            CatalogEntry(infinity.name, infinity, R.drawable.os_infinity, available.any { it.id == infinity.id }),
-            CatalogEntry(hyper.name, hyper, R.drawable.os_hyperos, available.any { it.id == hyper.id }),
-            CatalogEntry(color.name, color, R.drawable.os_coloros, available.any { it.id == color.id }),
-            CatalogEntry(nothing.name, nothing, R.drawable.os_nothing, available.any { it.id == nothing.id }),
-            CatalogEntry(pixel.name, pixel, R.drawable.os_pixel, available.any { it.id == pixel.id }),
-            // Its own kind of system (docs/oneios.md): no image of the table, shown on every Samsung Galaxy, last.
-            CatalogEntry(com.fahadali.oneos.core.model.OneiosSystem.NAME, null, R.drawable.os_oneios, true, own = true)
-                .takeIf { com.fahadali.oneos.core.model.OneiosSystem.offeredOn(p, samsung) },
+        // NarceOS is iOS only: the Android systems are gone from the chooser, and the iPhone 11 entry
+        // is the one card. It is always shown, so the screen never divides by an empty list.
+        val entries = listOf(
+            CatalogEntry(com.fahadali.oneos.core.model.OneiosSystem.NAME, null, R.drawable.os_oneios, true, own = true),
         )
 
 
@@ -608,7 +576,7 @@ class SystemsFragment : Fragment() {
                 notSetUp -> R.string.catalog_set_up
                 else -> R.string.oneios_open
             }
-            // NarceOS's home is the iOS entry: it has Restore files (IPSW, SAP key, SAP password file),
+            // NarceOS's home is the only entry: it has Restore files (iPhone 11 IPSW, optional SEP),
             // Set up iOS 27 (the download/import screen) and Reboot into iOS. A running copy keeps its screen.
             val open = View.OnClickListener {
                 startActivity(if (ios.copying) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))

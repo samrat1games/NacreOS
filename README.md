@@ -1,6 +1,6 @@
 # NarceOS
 
-> iOS 27 next to One UI on a rooted Samsung Galaxy — every Samsung model, the S24 Ultra as the home device — switched to and back the way OneOS switches Androids. Nothing flashed, the image lives in a folder, One UI's kernel keeps running.
+> iOS on a rooted Samsung Galaxy — every Samsung model, the S24 Ultra as the home device — switched to and back the way OneOS switches Androids. The restore target is the iPhone 11 with any iOS build's `.ipsw`; the kernel profile in this tree is still iPhone18,2/iOS 27, so other builds are experimental. The app is NarceOS only: no Android systems in its chooser. Nothing flashed, the image lives in a folder, One UI's kernel keeps running.
 
 **Status: experimental, under active development.** On the phone it boots to the Home Screen (unlock works, GPU-composited at 40–60 fps, touch works) and returns to One UI. See [what works](#what-works) and [known issues](#known-issues) below — both are kept honest.
 
