@@ -25,6 +25,8 @@ jobs:
             cp /src/udmabuf.c /tmp/module/udmabuf.c
             printf "obj-m += udmabuf.o\n" > /tmp/module/Makefile
             make -C "$K" M=/tmp/module ARCH=arm64 LLVM=1 LLVM_IAS=1 modules
+            echo "DDK-CONFIG"; grep -E "CONFIG_(MODVERSIONS|MODULE_FORCE_LOAD|LTO)=" "$K/.config" || true
+            echo "GENERATED-MODULE"; cat /tmp/module/udmabuf.mod.c
             llvm-strip -d /tmp/module/udmabuf.ko
             cp /tmp/module/udmabuf.ko /out/
           '
