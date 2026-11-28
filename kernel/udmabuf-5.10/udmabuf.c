@@ -5,6 +5,7 @@
 #include <linux/highmem.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
+#include <linux/kprobes.h>
 #include <linux/memfd.h>
 #include <linux/miscdevice.h>
 #include <linux/module.h>
@@ -14,6 +15,12 @@
 
 static const u32    list_limit = 1024;  /* udmabuf_create_list->count limit */
 static const size_t size_limit_mb = 64; /* total dmabuf size, in megabytes  */
+
+/* Samsung's GKI exports neither helper. Resolve them before registering the
+ * device, and refuse to load rather than relaxing the original seal checks. */
+static bool (*udma_shmem_mapping)(struct address_space *mapping);
+static long (*udma_memfd_fcntl)(struct file *file, unsigned int cmd,
+				unsigned long arg);
 
 struct udmabuf {
 	pgoff_t pagecount;
@@ -204,9 +211,9 @@ static long udmabuf_create(struct miscdevice *device,
 		memfd = fget(list[i].memfd);
 		if (!memfd)
 			goto err;
-		if (!shmem_mapping(file_inode(memfd)->i_mapping))
+		if (!udma_shmem_mapping(file_inode(memfd)->i_mapping))
 			goto err;
-		seals = memfd_fcntl(memfd, F_GET_SEALS, 0);
+		seals = udma_memfd_fcntl(memfd, F_GET_SEALS, 0);
 		if (seals == -EINVAL)
 			goto err;
 		ret = -EINVAL;
@@ -331,6 +338,20 @@ static struct miscdevice udmabuf_misc = {
 static int __init udmabuf_dev_init(void)
 {
 	int ret;
+	unsigned long (*lookup)(const char *name);
+	struct kprobe probe = { .symbol_name = "kallsyms_lookup_name" };
+
+	ret = register_kprobe(&probe);
+	if (ret)
+		return ret;
+	lookup = (void *)probe.addr;
+	unregister_kprobe(&probe);
+	udma_shmem_mapping = (void *)lookup("shmem_mapping");
+	udma_memfd_fcntl = (void *)lookup("memfd_fcntl");
+	if (!udma_shmem_mapping || !udma_memfd_fcntl) {
+		pr_err("udmabuf: required shmem/memfd helpers are unavailable\n");
+		return -ENOENT;
+	}
 
 	ret = misc_register(&udmabuf_misc);
 	if (ret < 0) {
