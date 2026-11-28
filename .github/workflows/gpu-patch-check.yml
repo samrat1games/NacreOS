@@ -41,9 +41,9 @@ jobs:
               if test -z "$known"; then echo "CRC not independently observed: $sym $crc"; fi
               perl -e '\''print pack("Q<a56", hex($ARGV[0]), $ARGV[1])'\'' "$crc" "$sym" >> /tmp/module/versions.bin
             done < /tmp/module/required
+            llvm-strip -d /tmp/module/udmabuf.ko
             llvm-objcopy --remove-section=__versions --add-section=__versions=/tmp/module/versions.bin --set-section-flags=__versions=alloc,readonly --set-section-alignment=__versions=8 /tmp/module/udmabuf.ko /tmp/module/versioned.ko
             mv /tmp/module/versioned.ko /tmp/module/udmabuf.ko
-            llvm-strip -d /tmp/module/udmabuf.ko
             cp /tmp/module/udmabuf.ko /out/
           '
           modinfo out/udmabuf/udmabuf.ko | tee out/udmabuf/modinfo.txt
