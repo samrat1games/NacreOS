@@ -83,7 +83,7 @@ class NarceActivity : AppCompatActivity() {
         }
         setContentView(ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(background)
+            setBackgroundColor(this@NarceActivity.background)
             addView(column)
         })
         window.statusBarColor = background
