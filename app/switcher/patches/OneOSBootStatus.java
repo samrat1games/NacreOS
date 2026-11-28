@@ -60,6 +60,8 @@ public final class OneOSBootStatus {
         if (icon == null) throw new IllegalStateException("OneOS icon missing");
         Typeface.class.getMethod("loadPreinstalledSystemFontMap").invoke(null);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        BootGames games = args.length == 3 ? new BootGames() : null;
+        if (games != null) games.start();
         // The third argument (iOS 27, boot_status.sh "ios"): this layer's upper bound in seconds.
         long bound = 600;
         if (args.length == 3) try { bound = Math.max(10, Math.min(7200, Long.parseLong(args[2]))); } catch (NumberFormatException plain) { }
@@ -120,6 +122,7 @@ public final class OneOSBootStatus {
                         float y = size[1] - 56*unit - (lines.size() - 1) * 26*unit;
                         for (String line : lines) { line(canvas, paint, line, size[0], y, unit); y += 26*unit; }
                     }
+                    if (games != null) games.draw(canvas, paint, size[0], size[1], android.os.SystemClock.elapsedRealtime());
                 } finally { surface.unlockCanvasAndPost(canvas); }
                 // Readiness is published only after posting a real frame.
                 if (!generation.equals(read(dir, "generation", ""))) break;
@@ -133,6 +136,7 @@ public final class OneOSBootStatus {
                 Thread.sleep(150);
             }
         } finally {
+            if (games != null) games.stop();
             try { call(transaction, "remove", new Class<?>[]{sc}, layer); call(transaction, "apply", new Class<?>[]{}); } catch (Exception ignored) { }
             surface.release();
             try { call(queue, "destroy", new Class<?>[]{}); } catch (Exception ignored) { }

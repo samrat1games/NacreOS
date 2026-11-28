@@ -182,7 +182,7 @@ val oneiosScripts: Map<String, File> = linkedMapOf(
 val oneiosBootScreen: Map<String, File> = linkedMapOf(
     "boot_status.sh" to sessionScripts.getValue("boot_status.sh"),
     "OneOSBootStatus.dex" to sessionScripts.getValue("OneOSBootStatus.dex"),
-    "oneos_boot_icon.png" to sessionScripts.getValue("oneos_boot_icon.png"),
+    "oneos_boot_icon.png" to File(repoRoot, "boot-art/oneios_boot_icon.png"),
 )
 val oneiosRootScript: File = file("src/full/assets/root/oneios_root.sh")
 

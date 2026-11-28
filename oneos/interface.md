@@ -8,6 +8,10 @@ with `make-image` on a fresh phone, no change to session ABI 1).
 Its side of this is `docs/oneios.md`, `switcher/assets/oneios_switch.sh`, `switcher/assets/oneios_return.sh`
 and `app-android/app/src/full/assets/root/oneios_root.sh` there.
 
+During an iOS switch the app's temporary boot layer displays the supplied artwork and a Games menu (Snake and
+Flappy Bird). The layer reads touchscreen events without grabbing the device and ends when the guest's first
+frame is presented or the switch returns. The games and touch path have not yet been verified on the tablet.
+
 Anything below that the booter, release-kernel or image-build cannot meet: change it on the board
 (`docs/agents.md`, Interfaces) and the fork follows. The fork reads only what is written here.
 

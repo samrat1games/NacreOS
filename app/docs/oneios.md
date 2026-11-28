@@ -882,21 +882,22 @@ and plugged in again once): `oneios-tool phone log --file usb` (`control/usb.log
 
 ## Boot screen
 
-From the stop of One UI's framework until iOS draws, the screen shows **OneOS's own boot screen**, the one a
-switch to an Android guest shows. Before 0.4.80 it went black there, and since iOS does not draw a frame yet, a
-session looked like black and then One UI again, as if the phone had restarted. **Not run on the phone yet.**
+Before One UI's framework stops and until the iOS display helper presents its first frame, the handoff screen
+shows the supplied iOS logo and an optional Games menu with Snake and Flappy Bird. The menu disappears with the
+renderer when the guest display takes over. **The games and touch reader have not yet been tested on the phone.**
 
 What is reused, not written again (`docs/boot-status.md`):
 
 | Piece | For an Android guest | For iOS |
 |---|---|---|
 | `boot_status.sh`: the status files (`title`, `status`, `verbose`, `generation`, `ready`, `stop`), the supervisor that restarts the renderer when surfaceflinger changes | `oneos_boot_begin enter` / `restart` / `return`, status directory `<Android stage>/data/oneos_bootui` | `oneos_boot_begin ios`, status directory `control/bootui`, the files from the stage's `bin/` (`ONEOS_BOOT_HOME`) |
-| `OneOSBootStatus.dex` (`switcher/patches/OneOSBootStatus.java`): a root `app_process` that draws on a SurfaceControl BLAST layer at z 2,000,000,000 | icon, title, and the status line with Verbose boot on | the same, with the status line always on and a `hint` file drawn near the bottom edge (status and hint wrap) |
-| `oneos_boot_icon.png` | the OneOS icon | the same icon. **No Apple logo, name or mark is drawn**: the title is the text "Starting iOS 27" |
+| `OneOSBootStatus.dex` (`switcher/patches/OneOSBootStatus.java`): a root `app_process` that draws on a SurfaceControl BLAST layer at z 2,000,000,000 | icon, title, and the status line with Verbose boot on | status, hint and Games; `BootGames.java` reads a touchscreen with `getevent` without grabbing it, and stops its reader at handoff |
+| `oneos_boot_icon.png` | the OneOS icon | the supplied iOS boot artwork, packaged separately under the same staged name |
 | Where the status comes from | Android's boot events (`logcat -b events`) and the scripts' `ctl.start` / `ctl.stop` | the switch's feeder (`oneios_switch.sh --bootui`), from `session/xnuhost.log`; the supervisor's `ios` mode reads no Android event and does not wait for a boot animation |
 | How it ends | the new framework's display-ready event or its boot animation's end; at most 600 s | the stop flag: at the hand-off, at the return, or after 1800 s |
 
-**What it shows.** The OneOS icon; the title **Starting iOS 27**; one status line; and near the bottom edge
+**What it shows.** The supplied artwork; the title **Starting iOS 27**; one status line; a **Games** button;
+Snake uses swipes and Flappy Bird uses taps. A tap at the top goes back to the menu. Near the bottom edge it shows
 **Hold Volume Up + Volume Down for 3 s to go back to One UI**. The status line:
 
 | When | Status |
