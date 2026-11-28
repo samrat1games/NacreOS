@@ -222,7 +222,9 @@ plan ──┬── runtime    ubuntu-24.04   the runtime package and its check
   the debug key of the secret `ONEIOS_DEBUG_KEYSTORE_B64` when this repository has it (else a key of the run's own);
   `app/scripts/build-guest-manager.sh --debug`; mksh; `./gradlew --max-workers=3 assembleFullDebug` in
   `app/app-android` (what `oneios-tool app build` runs); the APK's versionName and versionCode from `aapt2 dump
-  badging` (the versionCode must be `app/build.gradle.kts`'s); `check-apk.sh` (above). Artifact `oneos-apk`:
+  badging` (the versionCode must be `app/build.gradle.kts`'s); `check-apk.sh` (above). A tag push uploads artifact
+  `oneos-apk`; a dispatch puts the same files in the pre-release `narce-apk-<run_id>` instead, because artifact
+  storage may be full, and the release job downloads them from there. Either way:
   `NarceOS-oneios-<versionName>-debug.apk` and its `.sha256`.
   The commit recorded for `app/` is `7e34fa4` (2026-11-21; Make iOS image with `make-image` on a fresh phone, 688 tests, 0
   failures, 74 skipped, an end-to-end test against the real tool; before it `53abb04`): upstream OneOS 0.5.14 to 0.5.31 merged into `oneios`

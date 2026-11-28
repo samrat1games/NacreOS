@@ -295,17 +295,18 @@ jobs:
             echo "- tribalfs' packages were read with: $PACKAGES_TOKEN_USED"
             echo "- signed with $SIGNED_WITH"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: oneos-apk
-          path: out/apk/*
-          retention-days: 14
       - name: NarceOS APK as a pre-release asset (artifact storage may be full)
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "narce-apk-${{ github.run_id }}" out/apk/*.apk out/apk/*.apk.sha256 --prerelease --title "NarceOS APK ${{ github.run_id }}" --notes "Debug APK built by CI." --target "${{ github.sha }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          name: oneos-apk
+          path: out/apk/*
+          retention-days: 14
 
   # The owner's Mac runs `./gradlew test assembleFullDebug` (oneios-tool cycle app); this proves the `test` half on
   # macOS. Homebrew's folders are taken off PATH for the tests, so core:root's harness uses its own stand-ins for
@@ -438,10 +439,17 @@ jobs:
           name: oneios-runtime
           path: out/release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.apk == 'true'
+        if: needs.plan.outputs.apk == 'true' && github.event_name != 'workflow_dispatch'
         with:
           name: oneos-apk
           path: out/release
+      - name: The APK from its pre-release (a dispatch; artifact storage may be full)
+        if: needs.plan.outputs.apk == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out/release
+          gh release download "narce-apk-${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" --dir out/release --clobber
       - name: The files and their checksums
         run: |
           set -euo pipefail
