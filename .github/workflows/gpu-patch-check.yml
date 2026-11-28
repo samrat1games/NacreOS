@@ -16,6 +16,7 @@ jobs:
             set -eu
             K=/opt/ddk/kdir/$(ls /opt/ddk/kdir | head -1)
             export PATH=$(ls -d /opt/ddk/clang/clang-* | head -1)/bin:$PATH
+            printf "#define UTS_RELEASE \"5.10.236-android12-9-32140295-abX806BXXSBEZE1\"\n" > "$K/include/generated/utsrelease.h"
             mkdir /tmp/module
             cp /src/udmabuf.c /tmp/module/udmabuf.c
             printf "obj-m += udmabuf.o\n" > /tmp/module/Makefile
@@ -25,7 +26,4 @@ jobs:
           '
           modinfo out/udmabuf/udmabuf.ko | tee out/udmabuf/modinfo.txt
           sha256sum out/udmabuf/udmabuf.ko | tee out/udmabuf/sha256.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: udmabuf-5.10-experimental
-          path: out/udmabuf/*
+          base64 -w 76 out/udmabuf/udmabuf.ko | sed 's/^/MODULEDATA:/'
