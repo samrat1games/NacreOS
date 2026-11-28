@@ -214,14 +214,15 @@ plan ──┬── runtime    ubuntu-24.04   the runtime package and its check
   the phone", below). Artifact `oneios-runtime`: the `.tar.zst`, its `.sha256`, `.runtime.json`, and
   `oneios-tool-<version>-android-arm64` with its `.sha256`. Its limit is 45 min (the tool's Android build comes on
   top of the host one).
-- **apk**: what the fork's `.github/workflows/oneios-apk.yml` does, from OneiOS. `git submodule update --init
-  --remote app` (the head of the branch `.gitmodules` names, `oneios`; the commit recorded in OneiOS is printed beside
-  it); the token for tribalfs' packages (below); JDK 21 (Temurin); Gradle (`setup-gradle`, its open-source `basic`
-  cache); Android SDK platform 37 and build-tools 37.0.0; the debug key of the secret `ONEIOS_DEBUG_KEYSTORE_B64`
-  when this repository has it (else a key of the run's own); `app/scripts/build-guest-manager.sh --debug`; mksh;
-  `./gradlew --max-workers=3 test assembleFullDebug` in `app/app-android` (what `oneios-tool app build` runs); the
-  APK's versionName and versionCode from `aapt2 dump badging` (the versionCode must be `app/build.gradle.kts`'s);
-  `check-apk.sh` (above). Artifact `oneos-apk`: `NarceOS-oneios-<versionName>-debug.apk` and its `.sha256`.
+- **apk**: the `apk` job of `.github/workflows/release.yml` on the vendored `app/` checkout. It fetches the full
+  history (`fetch-depth: 0`), because the app's versionCode and versionName count commits since the fork base; a
+  shallow checkout would build the last released 0.5.14 again. Then: the token for tribalfs' packages (below); JDK 21
+  (Temurin); Gradle (`setup-gradle`, its open-source `basic` cache); Android SDK platform 37 and build-tools 37.0.0;
+  the debug key of the secret `ONEIOS_DEBUG_KEYSTORE_B64` when this repository has it (else a key of the run's own);
+  `app/scripts/build-guest-manager.sh --debug`; mksh; `./gradlew --max-workers=3 assembleFullDebug` in
+  `app/app-android` (what `oneios-tool app build` runs); the APK's versionName and versionCode from `aapt2 dump
+  badging` (the versionCode must be `app/build.gradle.kts`'s); `check-apk.sh` (above). Artifact `oneos-apk`:
+  `NarceOS-oneios-<versionName>-debug.apk` and its `.sha256`.
   The commit recorded for `app/` is `7e34fa4` (2026-11-21; Make iOS image with `make-image` on a fresh phone, 688 tests, 0
   failures, 74 skipped, an end-to-end test against the real tool; before it `53abb04`): upstream OneOS 0.5.14 to 0.5.31 merged into `oneios`
   (`2d2f26b`, `728db89`), the on-phone kernel update (`133b64a`) and Update the kernel fetching Apple's kernelcache

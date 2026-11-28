@@ -207,6 +207,10 @@ jobs:
       signed_with: ${{ steps.apk.outputs.signed_with }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The app's versionCode and versionName count commits since its fork base; a shallow
+          # checkout would silently build the last released 0.5.14 again.
+          fetch-depth: 0
       - name: The app is vendored in app/ (NarceOS, no submodule)
         id: fork
         run: |
