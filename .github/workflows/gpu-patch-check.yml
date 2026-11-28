@@ -12,7 +12,8 @@ jobs:
       - name: Test guest frame readiness and direct display
         run: |
           make -C runtime/xnuhost build/host/test_xnuhost CC=clang
-          ASAN_OPTIONS=detect_leaks=0 runtime/xnuhost/build/host/test_xnuhost
+          cd runtime/xnuhost
+          ASAN_OPTIONS=detect_leaks=0 build/host/test_xnuhost
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

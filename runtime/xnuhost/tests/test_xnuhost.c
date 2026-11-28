@@ -895,11 +895,12 @@ static void test_virtio_gpu3d(void)
   CHECK(G(24, 24) == 1 && resp[0] == 0x1100);
   CLEAR(); cmd[0] = 0x104; cmd[1] = 1; cmd[2] = 5; cmd[6] = 1; cmd[7] = 2; cmd[8] = 3; cmd[9] = 2; cmd[10] = 20;                    // flush (1,2) 3x2, fenced
   fake_direct = true; frame_answer = false;  // helper is connected but waiting for the ready marker
-  CHECK(G(12, 24) == 1 && resp[0] == 0x1100 && resp[2] == 5 && ready_count == 1 && last_lit && fake_post.posts == 0);
+  CHECK(G(12, 24) == 1 && resp[0] == 0x1100 && resp[2] == 5 && ready_count == 1 && !last_lit && fake_post.posts == 0);
   CHECK(flush_rect[0] == 1 && flush_rect[1] == 2 && flush_rect[2] == 3 && flush_rect[3] == 2);
   const uint8_t *px = fake_display.pixels + 2 * 32 + 1 * 4;
   CHECK(px[0] == 21 && px[1] == 0x20 && px[2] == 0x10 && fake_display.pixels[3 * 32 + 3 * 4] == 33 && fake_display.pixels[0] == 0 && fake_display.pixels[2 * 32 + 4 * 4] == 0);
   frame_answer = true;
+  CLEAR(); cmd[0] = 0x104; cmd[8] = 8; cmd[9] = 4; cmd[10] = 20; // whole frame includes the sampled origin
   CHECK(G(12, 24) == 1 && ready_count == 2 && last_lit && fake_post.posts == 0); // ready is decided from the copied frame
   // a helper that copies the frame itself: the flush is handed over, not copied here, and answered when it says so
   fake_direct = true;
