@@ -27,6 +27,21 @@ jobs:
             make -C "$K" M=/tmp/module ARCH=arm64 LLVM=1 LLVM_IAS=1 modules
             echo "DDK-CONFIG"; grep -E "CONFIG_(MODVERSIONS|MODULE_FORCE_LOAD|LTO)=" "$K/.config" || true
             echo "GENERATED-MODULE"; cat /tmp/module/udmabuf.mod.c
+            # The 5.10 full-LTO DDK generates an empty __versions table for
+            # this external module. Reconstruct it from the DDK symbol table,
+            # but fail if a CRC observed in the tablets own vendor modules
+            # disagrees. Unknown CRCs are still validated by the kernel.
+            { llvm-nm -u /tmp/module/udmabuf.ko | awk "{print \$2}"; echo module_layout; } | sort -u > /tmp/module/required
+            : > /tmp/module/versions.bin
+            while read -r sym; do
+              crc=$(awk -v s="$sym" '\''$2 == s { print $1; exit }'\'' "$K/Module.symvers")
+              test -n "$crc" || { echo "Missing DDK CRC for $sym"; exit 1; }
+              known=$(awk -v s="$sym" '\''$1 == s { print $2; exit }'\'' /src/tab-s8-symbol-crcs.txt)
+              if test -n "$known" && test "${crc#0x}" != "$known"; then echo "CRC mismatch $sym $crc vs $known"; exit 1; fi
+              if test -z "$known"; then echo "CRC not independently observed: $sym $crc"; fi
+              perl -e '\''print pack("Q<a56", hex($ARGV[0]), $ARGV[1])'\'' "$crc" "$sym" >> /tmp/module/versions.bin
+            done < /tmp/module/required
+            llvm-objcopy --update-section __versions=/tmp/module/versions.bin /tmp/module/udmabuf.ko
             llvm-strip -d /tmp/module/udmabuf.ko
             cp /tmp/module/udmabuf.ko /out/
           '
