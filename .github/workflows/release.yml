@@ -295,6 +295,11 @@ jobs:
             echo "- tribalfs' packages were read with: $PACKAGES_TOKEN_USED"
             echo "- signed with $SIGNED_WITH"
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oneos-apk
+          path: out/apk/*
+          retention-days: 14
       - name: NarceOS APK as a pre-release asset (artifact storage may be full)
         if: github.event_name == 'workflow_dispatch'
         env:
