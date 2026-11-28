@@ -334,7 +334,10 @@ static uint32_t flush_blob(gpu_state *g, const blob *b, const gpu_rect *rect)
   uint32_t hgt = rect->y < d->height ? (rect->h < d->height - rect->y ? rect->h : d->height - rect->y) : 0;
   if (!w || !hgt) return RESP_OK_NODATA;
   gpu_rect clipped = { rect->x, rect->y, w, hgt };
-  if (g->b && (g->scan.format == FMT_BGRX || g->scan.format == FMT_BGRA) && xh_display_direct()) {
+  // Before ready, frame_shown checks the shared display buffer for content.
+  // Direct frames bypass that buffer and the helper waits for ready before
+  // copying them, so use the local copy until the ready rule has completed.
+  if (g->first_frame && g->b && (g->scan.format == FMT_BGRX || g->scan.format == FMT_BGRA) && xh_display_direct()) {
     g->post.on = true; g->post.b = b; g->post.rect = clipped; g->post.seq = ++g->display_seq;
     frame_shown(g, b->entries, b->nentries);
     return RESP_OK_NODATA;

@@ -4,6 +4,15 @@ on:
 permissions:
   contents: read
 jobs:
+  frame-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test guest frame readiness and direct display
+        run: |
+          make -C runtime/xnuhost build/host/test_xnuhost CC=clang
+          ASAN_OPTIONS=detect_leaks=0 runtime/xnuhost/build/host/test_xnuhost
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

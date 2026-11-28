@@ -1320,6 +1320,8 @@ The `blk.c` flush counts and times count every `fdatasync`, whichever side (vCPU
   `session/ready` is there when the helper sees the frame); the timeout is checked by the main loop's 100 ms tick, so
   an iOS that draws one black frame and nothing more is still ready. `ready-content-wait=0` is the rule before
   2026-11-15 (ready at the first frame of its own).
+  Blob frames use the local display-buffer copy until the rule is satisfied. The direct helper is holding its first
+  frame during that time, and the local buffer must be current for the content test. Direct copy resumes after ready.
   **Why:** the first frames of the guest's own are backboardd's and black. On the phone (main 3233fed, 2026-11-15)
   `guest ready: first frame` came at +133 s with such a frame, the OneOS boot screen ended, and the panel stayed
   black, as if off, until iOS drew its Apple logo. Together with the display helper's hold (its first post waits for

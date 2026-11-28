@@ -95,7 +95,9 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   once `frames come straight from guest RAM now`. Pacing is the buffer queue's: the next buffer is handed out when
   surfaceflinger has taken the last, so the loop runs at the panel's vsync and every flush that came meanwhile is
   one post.
-- **The first post waits for `session/ready` (since 2026-11-15).** With `--session DIR` the helper posts nothing
+- **The first post waits for `session/ready` (since 2026-11-15).** Before ready, xnuhost copies blob frames into
+  its own display buffer so the readiness test can inspect their contents; direct helper copies resume after ready.
+  With `--session DIR` the helper posts nothing
   until `DIR/ready` exists (`xhd_hold_first`): xnuhost makes it at the guest's first frame of its own that is not
   all black, or `ready-content-wait` seconds (120) after its first black one (`docs/booter.md` 2.8, "the ready
   rule"). Until then the layer is up but has no buffer, so the OneOS boot screen under it stays on the panel. The
