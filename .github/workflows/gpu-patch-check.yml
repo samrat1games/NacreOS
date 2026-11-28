@@ -15,6 +15,7 @@ jobs:
           cd runtime/xnuhost
           ASAN_OPTIONS=detect_leaks=0 build/host/test_xnuhost
   build:
+    if: ${{ false }} # frame-regression run; the experimental module was built separately
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

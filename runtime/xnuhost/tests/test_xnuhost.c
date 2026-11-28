@@ -900,8 +900,11 @@ static void test_virtio_gpu3d(void)
   const uint8_t *px = fake_display.pixels + 2 * 32 + 1 * 4;
   CHECK(px[0] == 21 && px[1] == 0x20 && px[2] == 0x10 && fake_display.pixels[3 * 32 + 3 * 4] == 33 && fake_display.pixels[0] == 0 && fake_display.pixels[2 * 32 + 4 * 4] == 0);
   frame_answer = true;
-  CLEAR(); cmd[0] = 0x104; cmd[8] = 8; cmd[9] = 4; cmd[10] = 20; // whole frame includes the sampled origin
-  CHECK(G(12, 24) == 1 && ready_count == 2 && last_lit && fake_post.posts == 0); // ready is decided from the copied frame
+  CLEAR(); cmd[0] = 0x104; cmd[8] = 8; cmd[9] = 4; cmd[10] = 20; // whole frame includes the sampled centre
+  CHECK(G(12, 24) == 1);
+  CHECK(ready_count == 2);
+  CHECK(last_lit);
+  CHECK(fake_post.posts == 0);
   // a helper that copies the frame itself: the flush is handed over, not copied here, and answered when it says so
   fake_direct = true;
   memset(fake_display.pixels, 0, 4 * 32);
