@@ -21,7 +21,7 @@ import com.fahadali.oneos.session.OneiosJob
  * Volume Down for 3 s, the same keys while iOS is still starting (a return asked during the switch
  * wins), One UI coming back by itself when iOS never shows, and Power + Volume Down. Three boxes:
  * "I have read how to get back" and the experimental tick (root's `switch` gets it, as before) every
- * time, and on a phone that is not the Galaxy S24 Ultra the device warning (the owner, 2026-11-16:
+ * time, and the device warning (the owner, 2026-11-16:
  * another phone may try it, told what to expect). Switch is on only with all. Then [OneiosJob.switch]:
  * the same root verbs and preflight as before; a refusal comes back in plain words on the switching screen.
  */
@@ -77,31 +77,31 @@ internal object OneiosSwitchConfirm {
             text = a.getString(R.string.oneios_ack)
             ackList.addView(this)
         }
-        val deviceBox = if (OneiosJob.state.offered == false) {
-            (inflater.inflate(R.layout.home_switch_ack, ackList, false) as CheckBox).apply {
-                text = a.getString(R.string.oneios_not_this_phone_ack)
-                ackList.addView(this)
-            }
-        } else null
+        // `offered` says this device can see OneiOS, not that it is the S24 Ultra.
+        // Every device gets the acknowledgement so non-home devices can pass the switch gate.
+        val deviceBox = (inflater.inflate(R.layout.home_switch_ack, ackList, false) as CheckBox).apply {
+            text = a.getString(R.string.oneios_not_this_phone_ack)
+            ackList.addView(this)
+        }
         ackList.visibility = View.VISIBLE
 
         val dialog = AlertDialog.Builder(a).setView(view).create()
         val go = view.findViewById<Button>(R.id.switch_go)
         go.setText(R.string.oneios_switch)
         fun update() {
-            go.isEnabled = readBox.isChecked && experimentalBox.isChecked && (deviceBox?.isChecked ?: true)
+            go.isEnabled = readBox.isChecked && experimentalBox.isChecked && deviceBox.isChecked
         }
         readBox.setOnCheckedChangeListener { _, _ -> update() }
         experimentalBox.setOnCheckedChangeListener { _, _ -> update() }
-        deviceBox?.setOnCheckedChangeListener { _, _ -> update() }
+        deviceBox.setOnCheckedChangeListener { _, _ -> update() }
         update()
         view.findViewById<Button>(R.id.switch_cancel).setOnClickListener { dialog.dismiss() }
         go.setOnClickListener {
-            if (!readBox.isChecked || !experimentalBox.isChecked || deviceBox?.isChecked == false) return@setOnClickListener
+            if (!readBox.isChecked || !experimentalBox.isChecked || !deviceBox.isChecked) return@setOnClickListener
             if (OneiosJob.state.busy) return@setOnClickListener
             dialog.dismiss()
             // The experimental tick is what root's switch verb takes; the read box only gates this button.
-            OneiosJob.switch(a, experimentalBox.isChecked, deviceBox?.isChecked == true)
+            OneiosJob.switch(a, experimentalBox.isChecked, deviceBox.isChecked)
             if (OneiosJob.state.busy) a.startActivity(OneiosSwitchActivity.intent(a))
         }
         dialog.show()

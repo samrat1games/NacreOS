@@ -212,9 +212,10 @@ tiles, before One UI closes (OneiOS's `oneos/interface.md` section 6, "Getting b
    UI comes back by itself (the watcher).
 4. **Still stuck?** Hold Power + Volume Down for about 7 seconds: the phone restarts into One UI.
 
-Two boxes, both every time: "I have read how to get back to One UI: Volume Up + Volume Down, both for 3 seconds"
-and the experimental tick. **Switch to iOS 27** is on only with both. The experimental tick is what root's `switch`
-gets (`switch <versionCode> 1`), as before; the other box only gates the button.
+Three boxes appear every time: the way back to One UI, the experimental tick and the device warning.
+The device warning is shown even when the device is offered OneiOS: being offered the image does not mean it is
+the S24 Ultra. **Switch to iOS 27** requires all three; the device acknowledgement is passed to the switch gate.
+The experimental tick is what root's `switch` gets (`switch <versionCode> 1`).
 
 ### 5. Switching to iOS 27
 
