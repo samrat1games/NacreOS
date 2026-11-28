@@ -753,7 +753,7 @@ static void test_virtio_gpu3d(void)
   static xh_gpu3d b = { .capset_count = fake_capset_count, .capset_info = fake_capset_info, .capset = fake_capset, .ctx_create = fake_ctx_create,
                         .ctx_destroy = fake_ctx_destroy, .submit = fake_submit, .submit_fence = fake_submit_fence, .create_blob = fake_create_blob,
                         .map_blob = fake_map_blob, .attach = fake_attach, .unref = fake_unref, .hint = fake_hint };
-  fake_display = (xh_display){ .width = 8, .height = 4, .stride = 32, .pixels = calloc(4, 32) };
+  fake_display = (xh_display){ .width = 8, .height = 4, .stride = 32, .format = XH_PIXELS_BGRX8, .bpp = 4, .pixels = calloc(4, 32) };
   ready_count = 0;
   driver d = { .dev = xh_virtio_gpu_create_3d(0, 43, 8, 4, &b) };
   xh_virtio *dev = d.dev;
