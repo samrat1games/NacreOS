@@ -138,22 +138,22 @@ internal object OneiosActions {
      * itself before it downloads anything) and the room this phone has now. With [picker], the dialog offers the
      * picker for an image set the user already has. While the flow runs, its screen opens instead.
      * The NarceOS restore needs an iPhone 11 IPSW first ([NarcePrefs]); SEP is optional, so only a
-     * missing or wrong IPSW opens the Restore files screen and stops the build.
+     * missing or wrong IPSW opens the Выберете IPSW screen and stops the build.
      */
     fun makeImage(a: AppCompatActivity, picker: OneiosPicker? = null) {
         if (OneiosToolJob.state.busy) {
             a.startActivity(OneiosToolActivity.intent(a))
             return
         }
-        // NarceOS's Restore files first: the IPSW the Reboot into iOS action needs. The image build
+        // NarceOS's Выберете IPSW first: the IPSW the Reboot into iOS action needs. The image build
         // uses Apple's IPSW as its source, so it must not start without one; SEP stays optional.
         val np = NarcePrefs.of(a)
         val inputs = NarcePrefs.inputs(np)
         if (!inputs.ready) {
             AlertDialog.Builder(a)
                 .setTitle("NarceOS needs an IPSW")
-                .setMessage("${inputs.problem()}\n\nSet the iPhone 11 IPSW on Restore files first. SEP is optional.")
-                .setPositiveButton("Restore files") { _, _ -> a.startActivity(NarceActivity.intent(a).putExtra(NarceActivity.SCREEN, "unlock")) }
+                .setMessage("${inputs.problem()}\n\nSet the iPhone 11 IPSW on Выберете IPSW first. SEP is optional.")
+                .setPositiveButton("Выберете IPSW") { _, _ -> a.startActivity(NarceActivity.intent(a).putExtra(NarceActivity.SCREEN, "unlock")) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
             return

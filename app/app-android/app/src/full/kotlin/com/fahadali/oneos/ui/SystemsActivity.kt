@@ -576,8 +576,8 @@ class SystemsFragment : Fragment() {
                 notSetUp -> R.string.catalog_set_up
                 else -> R.string.oneios_open
             }
-            // NarceOS's home is the only entry: it has Restore files (iPhone 11 IPSW, optional SEP),
-            // Set up iOS 27 (the download/import screen) and Reboot into iOS. A running copy keeps its screen.
+            // NarceOS's home is the only entry: it has Выберете IPSW (iPhone 11 IPSW, optional SEP),
+            // Set up iOS 27 (the download/import screen) and Запустить iOS. A running copy keeps its screen.
             val open = View.OnClickListener {
                 startActivity(if (ios.copying) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))
             }

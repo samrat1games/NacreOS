@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.ScrollView
@@ -23,25 +24,28 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.fahadali.oneos.core.model.NarceManager
 import com.fahadali.oneos.core.model.NarceUnlock
 import com.fahadali.oneos.core.model.OneiosChoices
 
 /**
- * NarceOS's Material You home for the iPhone 11 image: Reboot into iOS, the Restore files (the IPSW
- * and the optional SEP key and SEP password file), Features, This phone, Root mode and Diagnostics.
- * The Android systems are not offered here; the chooser is iOS only.
+ * NarceOS's Material You home for the iPhone 11 image: Выберете IPSW (the IPSW and the optional SEP
+ * key and password), Скачать IPA (Sileo, Filza, TrollStore Helper or NewTerm 3 and its package file),
+ * Поменять/Удалить менеджер, then Запустить iOS. Features, This phone, Root mode and Diagnostics are
+ * under Ещё. The Android systems are not offered here; the chooser is iOS only.
  *
  * The palette is Android's dynamic tonal palette (`system_accent1_*`, `system_neutral*_*`), so the
  * screen takes its colours from the wallpaper on Android 12+ and keeps Material 3's shapes: 28 dp
  * cards, pill buttons and tonal icon circles.
  *
  * Choices live in the `narce` preferences ([NarcePrefs]) and in [OneiosChoices], which the next
- * Make iOS image sends to the tool as `--feature` / `--store`. Reboot into iOS and Make iOS image
+ * Make iOS image sends to the tool as `--feature` / `--store`. Запустить iOS and Make iOS image
  * both refuse to start until [NarceUnlock.Inputs.ready]: the IPSW is required, SEP is optional.
  */
 class NarceActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var column: LinearLayout
+    private var pickingManager: NarceManager.Item? = null
     private val night get() = (resources.configuration.uiMode and 0x30) == 0x20
 
     private val pickIpsw = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -72,6 +76,26 @@ class NarceActivity : AppCompatActivity() {
             }
             render()
         }
+    }
+
+    private val pickManager = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val item = pickingManager
+            if (item == null) {
+                toast("Choose the manager first.")
+            } else {
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                val path = OneiosChoices.pathOf(uri.toString())
+                if (path == null) {
+                    toast("Pick the file from internal storage (Download, Documents): root cannot read other places.")
+                } else {
+                    val problem = NarceManager.problem(item, path)
+                    if (problem != null) toast(problem) else NarcePrefs.setManager(prefs, item, path, displayName(uri))
+                }
+            }
+        }
+        pickingManager = null
+        render()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,6 +141,8 @@ class NarceActivity : AppCompatActivity() {
         when (screen()) {
             "features" -> features()
             "unlock", "ipsw" -> unlock()
+            "managers" -> managers()
+            "more" -> more()
             "root" -> root()
             "device" -> device()
             else -> home()
@@ -125,10 +151,72 @@ class NarceActivity : AppCompatActivity() {
 
     private fun home() {
         val inputs = NarcePrefs.inputs(prefs)
+        val manager = NarcePrefs.manager(prefs)
+        brand()
         header("NarceOS", "iPhone 11 · any iOS build · Material You")
-        hero(inputs)
         card(
-            row("↻", "Restore files", inputs.summary()) { open("unlock") },
+            row("↓", "Выберете IPSW",
+                NarcePrefs.ipswName(prefs)?.let { "iPhone 11 · $it" } ?: inputs.summary()) { open("unlock") },
+            row("⇩", "Скачать IPA",
+                NarceManager.summary(manager?.id, NarcePrefs.managerPath(prefs), NarcePrefs.managerName(prefs))) { chooseIpa() },
+            row("◇", "Поменять/Удалить менеджер",
+                manager?.let { "${it.title} · ${it.note}" } ?: "Sileo, Filza, TrollStore Helper or NewTerm 3") { open("managers") },
+        )
+        card(
+            row("▶", "Запустить iOS", if (inputs.problem() == null) "IPSW ready · switch to iOS" else inputs.problem()!!) { start() },
+            row("✦", "Features", "Dynamic Island, Always-On, Stage Manager") { open("features") },
+            row("◉", "This phone", "What the runtime sees on this Galaxy") { open("device") },
+            row("⚙", "Ещё", "Set up iOS, root mode, diagnostics") { open("more") },
+        )
+        footer("NarceOS · ${NarceUnlock.TARGET_NAME} (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS · experimental")
+    }
+
+    /** The boot mark, at the top of home: the same drawing the boot layer shows. */
+    private fun brand() {
+        column.addView(ImageView(this).apply {
+            setImageResource(R.drawable.oneos_boot_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "NarceOS"
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply { topMargin = dp(8) }
+        })
+    }
+
+    /** Ask which package this is for, then open the file picker. */
+    private fun chooseIpa() {
+        val labels = NarceManager.Item.entries.map { "${it.title}  (${it.suffix}) — ${it.note}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Скачать IPA")
+            .setItems(labels) { _, which ->
+                pickingManager = NarceManager.Item.entries[which]
+                pickManager.launch(arrayOf("*/*"))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** One active manager; the list is the four packages, never a set. */
+    private fun managers() {
+        header("Manager", "One manager at a time. Its file is the one \"Скачать IPA\" keeps for iOS.")
+        val current = NarcePrefs.manager(prefs)
+        card(*NarceManager.Item.entries.map { item ->
+            choice(item.title, "${item.note} · ${item.suffix}", current == item) {
+                NarcePrefs.selectManager(prefs, item)
+                render()
+            }
+        }.toTypedArray())
+        if (current != null) {
+            card(row("✕", "Удалить менеджер", "${current.title} and its chosen file") {
+                NarcePrefs.clearManager(prefs)
+                render()
+            })
+        }
+        footer("The packages are not downloaded for you: choose the .deb or .ipa you already have.")
+    }
+
+    /** Everything that is not one of the three home actions. */
+    private fun more() {
+        header("Ещё", "Setup, features and checks.")
+        card(
             row("↓", "Set up iOS", "Download the OneiOS runtime, then import the image set") {
                 startActivity(OneiosSetupActivity.intent(this))
             },
@@ -137,25 +225,6 @@ class NarceActivity : AppCompatActivity() {
             row("#", "Root mode", "Permanent root, or temporary root that ends at the next reboot") { open("root") },
             row("+", "Diagnostics", "Hardware checks of this phone") { startActivity(Intent(this, OneiosChecksActivity::class.java)) },
         )
-        footer("NarceOS · ${NarceUnlock.TARGET_NAME} (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS · experimental")
-    }
-
-    /** The tonal hero card: the phone, the promise and the one action. */
-    private fun hero(inputs: NarceUnlock.Inputs) {
-        val c = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(container, 32)
-            setPadding(dp(22), dp(22), dp(22), dp(22))
-            elevation = dp(1).toFloat()
-        }
-        c.addView(text(NarceUnlock.TARGET_NAME, 30f, true, onContainer))
-        c.addView(text("Any iOS build · restore from IPSW", 14f, false, onContainer).apply { setPadding(0, dp(4), 0, 0) })
-        c.addView(text(inputs.summary(), 13f, false, onContainer).apply {
-            setPadding(0, dp(14), 0, 0)
-            alpha = 0.8f
-        })
-        c.addView(pillButton("Reboot into iOS") { start() })
-        addCard(c)
     }
 
     private fun features() {
@@ -173,14 +242,14 @@ class NarceActivity : AppCompatActivity() {
         footer("Not verified in a running guest: the keys are inferred (see userland/config/features).")
     }
 
-    /** The IPSW (required) and the two optional SEP rows, plus the installers the old IPSW screen had. */
+    /** The IPSW (required) and the two optional SEP rows. The manager lives on its own screen. */
     private fun unlock() {
-        header("Restore files", "The iPhone 11 IPSW is required. SEP is optional: leave both SEP rows empty if you do not have them.")
+        header("Выберете IPSW", "The iPhone 11 IPSW is required. SEP is optional: leave both SEP rows empty if you do not have them.")
         val inputs = NarcePrefs.inputs(prefs)
         val ipswName = NarcePrefs.ipswName(prefs)
         val sepName = NarcePrefs.sepFileName(prefs)
         card(
-            row("↓", if (ipswName == null) "Choose IPSW" else "IPSW: $ipswName",
+            row("↓", if (ipswName == null) "Выберете IPSW" else "IPSW: $ipswName",
                 "iPhone 11 (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS .ipsw") { pickIpsw.launch(arrayOf("*/*")) },
             row("◇", NarceUnlock.maskedKey(inputs.sepKey)?.let { "SEP key: $it" } ?: "SEP key · optional",
                 "Only if your restore has one (at least ${NarceUnlock.MIN_KEY_LENGTH} characters)") { askSepKey() },
@@ -189,15 +258,9 @@ class NarceActivity : AppCompatActivity() {
         )
         val problem = inputs.problem()
         header(if (problem == null) "Ready" else "Not ready yet",
-            problem ?: "The IPSW is set. Reboot into iOS is enabled; SEP can stay empty.")
-        if (problem == null) card(pillButton("Reboot into iOS") { start() })
+            problem ?: "The IPSW is set. Запустить iOS is enabled; SEP can stay empty.")
+        if (problem == null) card(pillButton("Запустить iOS") { start() })
         footer("Root reads the files from internal storage (Download, Documents). Nothing is uploaded.")
-
-        header("Installers", "TrollStore any time; Sileo and Zebra switch each other off; two at most.")
-        val sel = selection()
-        card(*listOf("trollstore" to "TrollStore", "sileo" to "Sileo", "zebra" to "Zebra").map { (id, t) ->
-            toggle(t, null, id in sel.stores) { on -> save(stores = OneiosChoices.toggleStore(selection().stores, id, on)); render() }
-        }.toTypedArray())
     }
 
     private fun askSepKey() {
@@ -231,9 +294,9 @@ class NarceActivity : AppCompatActivity() {
         val temp = NarcePrefs.tempRoot(prefs)
         card(
             choice("Real root", "KernelSU or Magisk, kept across reboots (needs an unlocked bootloader).", !temp) { NarcePrefs.setTempRoot(prefs, false); render() },
-            choice("Temporary root", "Root that lasts until reboot, from an exploit or a PC tool you run. The app only checks it is still there before Reboot into iOS.", temp) { NarcePrefs.setTempRoot(prefs, true); render() },
+            choice("Temporary root", "Root that lasts until reboot, from an exploit or a PC tool you run. The app only checks it is still there before Запустить iOS.", temp) { NarcePrefs.setTempRoot(prefs, true); render() },
         )
-        footer(if (temp) "After every reboot, get root again, then press Reboot into iOS." else "Root stays after reboot.")
+        footer(if (temp) "After every reboot, get root again, then press Запустить iOS." else "Root stays after reboot.")
     }
 
     private fun sh(cmd: String): String = runCatching {
@@ -267,11 +330,11 @@ class NarceActivity : AppCompatActivity() {
         )
         footer(when {
             match == null && samsung ->
-                "This is a Samsung Galaxy. NarceOS uses the runtime's tuned defaults; this exact phone is not in the table yet, so try Reboot into iOS on a spare device and read xnuhost.log (oneios-tool ioslog)."
+                "This is a Samsung Galaxy. NarceOS uses the runtime's tuned defaults; this exact phone is not in the table yet, so try Запустить iOS on a spare device and read xnuhost.log (oneios-tool ioslog)."
             match == null ->
                 "Not a Samsung Galaxy. The kernel runs on any ARM64 phone, but every driver, GPU and CPU default here is written for Samsung hardware, so iOS most likely will not boot."
             match.label.startsWith("Galaxy S24") -> "Matches the runtime's build (${match.label}): ${match.note}."
-            else -> "Recognized as ${match.label}: ${match.note}. Not the home device — try Reboot into iOS to see; xnuhost.log on the phone (oneios-tool ioslog) says what fails first."
+            else -> "Recognized as ${match.label}: ${match.note}. Not the home device — try Запустить iOS to see; xnuhost.log on the phone (oneios-tool ioslog) says what fails first."
         })
     }
 
@@ -296,7 +359,7 @@ class NarceActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
-    /** Reboot into iOS: the IPSW first ([NarceUnlock.Inputs.ready]), then temporary root, then iOS's page. */
+    /** Запустить iOS: the IPSW first ([NarceUnlock.Inputs.ready]), then temporary root, then iOS's page. */
     private fun start() {
         val inputs = NarcePrefs.inputs(prefs)
         OneiosChoices.narce = inputs
@@ -305,8 +368,8 @@ class NarceActivity : AppCompatActivity() {
         if (problem != null) {
             AlertDialog.Builder(this)
                 .setTitle("NarceOS needs an IPSW")
-                .setMessage("$problem\n\nSet the iPhone 11 IPSW on Restore files first. SEP is optional.")
-                .setPositiveButton("Restore files") { _, _ -> open("unlock") }
+                .setMessage("$problem\n\nSet the iPhone 11 IPSW on Выберете IPSW first. SEP is optional.")
+                .setPositiveButton("Выберете IPSW") { _, _ -> open("unlock") }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
             return
@@ -320,7 +383,7 @@ class NarceActivity : AppCompatActivity() {
             runOnUiThread {
                 if (ok) startActivity(OneiosActivity.intent(this))
                 else AlertDialog.Builder(this).setTitle("Root is gone")
-                    .setMessage("Temporary root ends at a reboot. Get root again on this phone (the way you did the first time), then press Reboot into iOS.")
+                    .setMessage("Temporary root ends at a reboot. Get root again on this phone (the way you did the first time), then press Запустить iOS.")
                     .setPositiveButton(android.R.string.ok, null).show()
             }
         }.start()

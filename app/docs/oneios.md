@@ -91,18 +91,25 @@ Android guests' tables, pins or tests know it.
 
 The iOS card opens **NarceOS** (`NarceActivity`), the app's own home for it (the APK's label is NarceOS too).
 It is a **Material You** screen: Android's dynamic tonal palette (`system_accent1_*`, `system_neutral*_*`), 28 dp
-tonal cards, pill buttons and tonal icon circles; it follows the wallpaper and light/dark mode. The home is
-**Reboot into iOS**, **Restore files**, **Set up iOS**, Features, This phone, Root mode and Diagnostics. There is
-no Android systems row.
+tonal cards, pill buttons and tonal icon circles; it follows the wallpaper and light/dark mode. The home is the
+boot mark, then **Выберете IPSW**, **Скачать IPA**, **Поменять/Удалить менеджер**, then **Запустить iOS**,
+Features, This phone and **Ещё** (Set up iOS, Root mode and Diagnostics). There is no Android systems row.
 
-**Restore files** is the one gate: the **IPSW** is required (a `.ipsw`, any iOS build for the iPhone 11); the
+**Выберете IPSW** is the one gate: the **IPSW** is required (a `.ipsw`, any iOS build for the iPhone 11); the
 **SEP key** (an opaque string, optional) and the **SEP password file** (a `.sep` or `.sepkey`; the older `.sap`
 and `.sapkey` still work) are optional and can both stay empty. The app stores paths root can read (internal
-storage: Download, Documents), shows the key masked, and uploads nothing. **Reboot into iOS** and **Make iOS
+storage: Download, Documents), shows the key masked, and uploads nothing. **Запустить iOS** and **Make iOS
 image** both refuse to start until the IPSW is set and any chosen SEP value is valid (`NarceUnlock.Inputs.ready`;
 `NarceUnlockTest` covers the rules). The Make iOS image request still sends only the IPSW as `source`, because
 `make-image`'s parser rejects unknown keys. The SEP key and file are the app's restore credentials, not a new root
 protocol.
+
+**Скачать IPA** asks which package the file is for — **Sileo** (`.deb`), **Filza** (`.ipa`), **TrollStore
+Helper** (`.deb`) or **NewTerm 3** (`.deb`) — then opens the file picker and keeps the path in the `narce`
+preferences (`NarceManager`, `NarceManagerTest`). **Поменять/Удалить менеджер** selects one of those four, or
+clears it. It is one manager, not a set. The choice is stored for the next image step; **nothing installs the
+file yet**: the package is not copied into `inputs/stores` and `oneios-tweaks` still knows only the old
+`trollstore`/`sileo`/`zebra` ids. The screen says so under the list.
 
 The iOS flow reuses the Android flow's screens and widgets, in their order: **pick** (Choose a system, now the
 one iOS card), **download or import** and **prepare** (Set up iOS 27, as Setting up), **switch** (the system's
