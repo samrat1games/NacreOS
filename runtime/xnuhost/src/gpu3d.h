@@ -73,6 +73,9 @@ unsigned xh_virtio_gpu_fast_waiting(xh_virtio *dev);
 typedef void (*xh_gpu3d_log)(int level, const char *line);      // 0 error, 1 info, 2 debug
 xh_gpu3d *xh_gpu3d_kgsl_open(int ram_fd, uint64_t ram_phys, uint64_t ram_size, void *pool_host, uint64_t pool_pa,
                              uint64_t pool_size, xh_gpu3d_log log, const char **why);
+// Whether this build has the renderer at all: false in the 2D-only build, whose xh_gpu3d_kgsl_open is a stub. The
+// display mode is chosen before the renderer is opened, so it asks this to know the guest will composite on the CPU.
+bool xh_gpu3d_built(void);
 // gpu3d.c: guest physical segments of the RAM memfd as dma-bufs (/dev/udmabuf). The kernel caps one udmabuf at
 // size_limit_mb MiB and list_limit runs of pages (64 and 1024 by default, and on the Galaxy S24 Ultra), so a blob
 // becomes as many udmabufs ("chunks") as it needs, in the blob's order: a chunk ends where the next page would pass

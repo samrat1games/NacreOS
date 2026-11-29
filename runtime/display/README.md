@@ -77,6 +77,14 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   guest's vsync and its own frame clock follow. A session uses `--hz 60` (`oneios_switch.sh`,
   `ONEIOS_DISPLAY_HZ` overrides it): the guest's software renderer draws no more than 60 frames a second, and
   asking it for 120 doubled the work without showing more.
+  In a takeover the helper also sets the display's normal power mode (`SurfaceControl.setDisplayPowerMode(token, 2)`):
+  system_server, which normally ends doze, is gone, and an off display leaves surfaceflinger's scheduler on its idle
+  timer. On 2026-11-30, without the call, a post waited about 2 s for a buffer and `dumpsys SurfaceFlinger` said
+  `hwVsyncState=Disabled`; with it the first post took 5.6 ms and `hwVsyncState=Enabled`. At idle the scheduler turns
+  hw vsync off again by design, so a later idle frame still waits for its timer; that is display scheduling, not the
+  guest's frame rate.
+  With `--no-projection` the helper sets neither the panel's mode nor its projection: the panel keeps whatever One UI
+  left and the frame is scaled to its active mode. A panel whose active mode is already the native one is unaffected.
   Whether One UI's resolution setting is a panel mode or only a logical size on this phone is not known; the
   helper's `panel modes: active ..., native ...` line of the first run says.
 - **Frames.** The memfd is the frame (the default): xnuhost copies the guest's flushed rectangles into its shared
@@ -157,8 +165,9 @@ hello, 4 the layer's buffers failed, 5 an exception (the framework's classes cha
 6 the compositor went away (a SurfaceFlinger restart) and the frame could not be posted; the helper stops instead of
 sending the new compositor a buffer for a layer it does not know.
 
-It grabs no input device, uses no realtime thread, writes nothing under `/sys/power`, and changes nothing that
-outlives surfaceflinger.
+It grabs no input device, uses no realtime thread and writes nothing under `/sys/power`. In a takeover it sets
+the panel's power mode normal, and the mode and projection when the panel is not in its native one; the return's
+surfaceflinger restart forgets all three, and without `--takeover` it changes none of them.
 
 ## In a session
 

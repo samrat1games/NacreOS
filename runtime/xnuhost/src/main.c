@@ -663,11 +663,15 @@ static int boot(void)
   config.software_render = !gpu3d || !xh_image_has_metal(config.image);
   // iPad mode's pad layout needs more points than a phone's: 2100x1314 (1050x657 points at @2x) is still 1.8x fewer
   // pixels than the panel, so it keeps most of the lag fix.
-  if (config.ipad_mode && config.software_render && config.display_pixels < 2800000) config.display_pixels = 2800000;
+  if (config.ipad_mode && config.display_pixels < 2800000) config.display_pixels = 2800000;
   if (config.software_render)
     LOGI("display: the guest composites on the CPU (%s): its frame is capped at %u pixels (display-pixels=0 turns that off)",
          gpu3d ? "no Metal plug-in in the image" : "no 3D renderer on this phone", config.display_pixels);
-  if (!input || xh_virtio_gpu_create_3d(XL_BOARD_VIRTIO + ndev * XL_BOARD_VIRTIO_SIZE, XL_BOARD_VIRTIO_SPI + ndev, fb_width, fb_height, gpu3d)) return -1;
+  if (!input) { LOGE("input: the virtio input device was not created"); return -1; }
+  if (!xh_virtio_gpu_create_3d(XL_BOARD_VIRTIO + ndev * XL_BOARD_VIRTIO_SIZE, XL_BOARD_VIRTIO_SPI + ndev, fb_width, fb_height, gpu3d)) {
+    LOGE("gpu: the virtio-gpu device was not created (%ux%u)", fb_width, fb_height);
+    return -1;
+  }
   kinds[ndev++] = XL_DEV_GPU;
   // The hardware backend of each bridge (hw-backend, bridges/hw_backend.h): set before any of them opens.
   br_hw_configure(&config.hw);
@@ -1324,6 +1328,11 @@ int main(int argc, char **argv)
     snprintf(pid, sizeof pid, "%d\n", getpid());
     session_file("xnuhost.pid", pid);
   }
+  // The display mode is chosen here, before boot() opens the renderer. A guest whose image has no Metal plug-in, or
+  // a build without drm2kgsl, composites on the CPU: decide that now, so the pixel budget reaches xh_display_mode.
+  // (boot() settles it again from the renderer it actually got.)
+  config.software_render = !xh_image_has_metal(config.image) || !xh_gpu3d_built();
+  if (config.ipad_mode && config.display_pixels < 2800000) config.display_pixels = 2800000;
   if (xh_display_init(&config, &fb_width, &fb_height, &fb_hz)) return EXIT_SETUP;
   // The display driver's scale and refresh rate go on the kernel's command line (a value given there stays).
   if (xh_display_boot_args(config.boot_args, sizeof config.boot_args, config.scale, fb_hz, config.display_format)) { LOGE("no room in the boot arguments for the display's switches"); return EXIT_SETUP; }

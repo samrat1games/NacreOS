@@ -246,10 +246,19 @@ public final class OneiOSDisplay {
         try {
             Object[] display = display();
             token = display[1];
+            // In a takeover there is no system_server to bring the panel back from doze: surfaceflinger keeps
+            // hwVsyncState=Disabled for an off display and then wakes only on its idle timer (one composition
+            // every 5 s, the layer's buffers waiting ~2 s each). A session owns the display, so turn it on.
+            try {
+                SC.getMethod("setDisplayPowerMode", Class.forName("android.os.IBinder"), int.class).invoke(null, token, 2);
+                log("display power mode normal");
+            } catch (Throwable refused) { log("the display could not be powered on (" + refused + ")"); }
             mode = mode((Long) display[0], token);
             log("panel modes: active " + mode[0] + "x" + mode[1] + " (up to " + mode[2] + " Hz), native " + mode[3] + "x" + mode[4]
                 + " at " + mode[5] + " Hz");
-            if (takeover && (mode[0] != mode[3] || mode[1] != mode[4])) {
+            // --no-projection means "change nothing about the panel": keep the active mode too, and scale the
+            // guest's frame to it (the projection below is skipped with the same option).
+            if (project && takeover && (mode[0] != mode[3] || mode[1] != mode[4])) {
                 if (nativeMode(token, mode[6], mode[5])) {
                     // the switch happens at a vsync of surfaceflinger's: wait for it to be the active mode
                     for (int tries = 0; tries < 20; tries++) {

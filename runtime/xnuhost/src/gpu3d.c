@@ -120,6 +120,15 @@ int xh_gpu3d_udmabuf(int ram_fd, uint64_t ram_phys, uint64_t ram_size, const xh_
   return fd;
 }
 
+bool xh_gpu3d_built(void)
+{
+#ifdef XH_DRM2KGSL
+  return true;
+#else
+  return false;
+#endif
+}
+
 #ifndef XH_DRM2KGSL
 xh_gpu3d *xh_gpu3d_kgsl_open(int ram_fd, uint64_t ram_phys, uint64_t ram_size, void *pool_host, uint64_t pool_pa,
                              uint64_t pool_size, xh_gpu3d_log log, const char **why)

@@ -471,10 +471,16 @@ int xh_config_finish(xh_config *c)
   // kernel_args, the ones about the machine: SMP and ArmCpu's IPIs, no contiguous-hint mappings (the
   // collection's layout: arm_vm_init.c:1107 asserts without it), no interrupt-masked or preemption watchdogs
   // (a vCPU is a host thread), the source storage, the GPU's 3D context, the console in the log.
-  if (!*c->boot_args)
+  if (!*c->boot_args) {
     strcpy(c->boot_args, "debug=0x14e serial=3 -v kt_fixed_zones=120 -no_slto_panic ml-timeout-lock-panic-scale=40 tlto_us=0 "
            "sheng-smp=1 armcpu-self-ipi=1 armcpu-spi-ipi=1 use_contiguous_hint=0 interrupt-masked-debug-mode=0 "
-           "sched_preemption_disable_debug_mode=0 wdt=-1 native-source-storage=1 vgpu-3d=1 droidvm-gpu-metal=1");
+           "sched_preemption_disable_debug_mode=0 wdt=-1 native-source-storage=1");
+    // The accelerator service is published even in a 2D session: the guest's backboardd waits for it before its
+    // first frame (a 2026-11-30 boot without it opened the framebuffer and then never posted; session/ready never
+    // came). Restricting the grant to backboardd, or to nothing, left SpringBoard without a device and its home
+    // screen black (both 2026-11-30); the default grant stands.
+    strcat(c->boot_args, " vgpu-3d=1 droidvm-gpu-metal=1");
+  }
   if (c->haptics_native_impacts == 1 && native_impacts_boot_arg(c->boot_args, sizeof c->boot_args)) {
     fprintf(stderr, "xnuhost: haptics-native-impacts=1: the boot arguments say oneios_native_impacts= otherwise, or are too long\n");
     return -1;
@@ -746,9 +752,11 @@ xh_panel_mode xh_display_mode(const xh_config *c, const xh_panel_mode *panel)
   if (panel && panel->width && panel->height) { mode = *panel; if (mode.hz < 24 || mode.hz > 240) mode.hz = xh_panel_fallback(c).hz; }
   if (c->width) mode.width = c->width;
   if (c->height) mode.height = c->height;
-  // A software-rendered guest: keep the frame inside display_pixels, and let the helper's layer scale it up (the GPU of
-  // SurfaceFlinger does that part). An explicit --width/--height is the caller's, never scaled.
-  if (c->software_render && !c->width && !c->height && c->display_pixels) {
+  // Keep every guest frame inside display_pixels (unless the caller gave --width/--height, which are never scaled),
+  // and let the helper's layer scale it up with SurfaceFlinger's GPU. A software-rendered guest needs this to keep its
+  // CPU compositing cheap; a Metal guest that cannot get a device (the Tab S8+, 2026-11-29) would otherwise fall back
+  // to full-panel CPU compositing and lose the cap. --display-pixels 0 keeps the panel's own size.
+  if (!c->width && !c->height && c->display_pixels) {
     uint64_t area = (uint64_t)mode.width * mode.height, budget = c->display_pixels;
     if (area > budget) {
       unsigned pct = 100;
