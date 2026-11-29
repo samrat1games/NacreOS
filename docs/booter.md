@@ -1199,6 +1199,14 @@ The `blk.c` flush counts and times count every `fdatasync`, whichever side (vCPU
   cost is the pixels it draws, not the ones the compositor scales. An explicit `--width W --height H` is never capped;
   `display-pixels=0` turns the cap off. The log says `display: the guest composites on the CPU (...)`. With the 3D
   renderer and the plug-in both there, the frame stays the panel's native size.
+- **iPad mode (`ipad-mode=1`; the switch passes it on the SM-X8*/SM-X9* tablets, `ONEIOS_IPAD=0` turns it off).** The
+  image's iPhone18,2 identity tree is changed before the device tree is built: root `model` iPad17,3, `target-type`
+  J820, `compatible` J820AP, and `/product artwork-device-idiom` `pad` (added even without an identity tree).
+  MobileGestalt reads `DeviceClass` from the root model and UIKit/SpringBoard take the pad layout; the UI scale is 2
+  and the product's scale factor 2, so the panel is 1400x876 points, close to an 11-inch iPad's 1194x834. The chip,
+  board id and panel stay this tablet's, and the userland is still iOS 27's: **an unsupported pairing (an experiment),
+  not iPadOS.** With software rendering the frame is capped at 2.8M pixels (2100x1314, 1050x657 points) instead of
+  2.2M, because a pad layout needs the points. The log says `identity: iPad mode: ...`.
 - **Direct frames: one copy a frame on the host, not two (opt-in, `--direct`).** The guest's display driver scans
   out the compositor's own surface (`SET_SCANOUT_BLOB` of a guest blob, then a whole-frame `RESOURCE_FLUSH`; its swap
   statistics count these as `copy`, but the guest copies nothing). Before, xnuhost copied that surface into the memfd

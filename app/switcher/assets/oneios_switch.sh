@@ -740,7 +740,18 @@ case "$MODE" in
         esac
         AT="exec of /data/runtime/$R_XNUHOST"
         echo "oneios inner: $(date '+%F %T') starting /data/runtime/$R_XNUHOST (pid $$)"
-        exec "/data/runtime/$R_XNUHOST" --session-abi $ABI --mode takeover \
+        # iPad mode on a tablet (ONEIOS_IPAD=0 turns it off): xnuhost turns the iPhone18,2 identity into an iPad17,3
+        # through MobileGestalt and the pad layout follows. A phone keeps the iPhone identity.
+        IPAD=${ONEIOS_IPAD:-}
+        if [ -z "$IPAD" ]; then
+            case "$(getprop ro.product.model 2>/dev/null)" in
+                SM-X8*|SM-X9*) IPAD=1 ;;
+                *) IPAD=0 ;;
+            esac
+        fi
+        IPAD_ARG=
+        [ "$IPAD" = 1 ] && IPAD_ARG=--ipad-mode=1
+        exec "/data/runtime/$R_XNUHOST" --session-abi $ABI --mode takeover $IPAD_ARG \
             --runtime /data/runtime --image /data/image --data /data/data --session /data/session
         echo "oneios inner: could not exec xnuhost"
         exit 71

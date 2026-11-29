@@ -195,6 +195,13 @@ Width and height are not a setting: xnuhost takes them from the panel, and the p
 seed's `identity.expect`: rebuild the image set, or `oneios-mg` reports the difference. `out/image/24A446` has
 not been rebuilt.
 
+**iPad mode (`ipad-mode=1`) is a runtime experiment, not an iPadOS image.** xnuhost changes the identity tree to
+iPad17,3 (J820) and `/product artwork-device-idiom` to `pad` before MobileGestalt's cache is built, and uses @2x. The
+userland is still the iPhone's iOS 27, a pairing Apple does not support; `oneios-mg` in the guest will report the pad
+`ProductType` (it compares against the seed's `identity.expect`, so that check fails by design until an image is built
+for it). The tablet switch passes it automatically; `ONEIOS_IPAD=0` keeps the iPhone identity. `docs/booter.md` 2.8
+has the mechanism.
+
 **What iOS 27 reads** (24A446; [F] read in the cache or a reference, [I] inferred, [U] unknown):
 
 - `main-screen-scale`: MobileGestalt answers it from `/chosen display-scale` [F: UniXNU

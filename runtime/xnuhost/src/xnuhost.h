@@ -102,6 +102,8 @@ typedef struct {
                             // scaled down to fit and the helper scales it up, since CoreAnimation on the CPU is what lags
   bool  software_render;    // set after the GPU opens: no 3D renderer or no Metal plug-in in the image, so iOS composites on
                             // the CPU and display_pixels applies
+  bool  ipad_mode;          // ipad-mode=1: the identity.adt becomes an iPad17,3 (J820) through MobileGestalt, and the UI
+                            // scale is 2 (1400x876 points); a tablet's iPad layout, experimental
   unsigned hz;              // the guest display's refresh rate; 0 = the panel's highest at that mode, 120 where unknown
   // panel-fallback=WxH[@HZ]: the mode assumed where the panel cannot be read (no helper report, no DRM panel; a bench run)
   // instead of XH_PANEL_*, for a phone whose panel is not the S24 Ultra's (the Galaxy S25 and A56: 1080x2340@120). 0: unset.

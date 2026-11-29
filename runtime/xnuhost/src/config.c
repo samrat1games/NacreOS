@@ -32,6 +32,7 @@ void xh_config_defaults(xh_config *c)
   // gpu: "" until xh_config_finish (the command line, the image set, the host device's default, else auto)
   c->input = true;
   c->display_pixels = 2200000;           // a software-rendered guest: about 67% of a 2800x1752 panel's pixels
+  c->ipad_mode = false;
   c->display_direct = -1;
   c->touch_exclusive = false;  // bench-only touchscreen grab; never on in takeover
   c->touch_sleep = true;
@@ -165,6 +166,7 @@ int xh_config_set(xh_config *c, const char *key, const char *value)
   }
   else if (!strcmp(key, "input")) return flag(value, &c->input);
   else if (!strcmp(key, "display-pixels")) { long v = strtol(value, NULL, 10); if (v < 0 || v > 40000000) return -1; c->display_pixels = (unsigned)v; }
+  else if (!strcmp(key, "ipad-mode")) { bool on; if (flag(value, &on)) return -1; c->ipad_mode = on; }
   else if (!strcmp(key, "display-direct")) { bool on; if (flag(value, &on)) return -1; c->display_direct = on; }
   else if (!strcmp(key, "touch-exclusive")) return flag(value, &c->touch_exclusive);
   else if (!strcmp(key, "input-script")) return copy(c->input_script, sizeof c->input_script, value);
@@ -272,7 +274,7 @@ static void usage(void)
   fputs("usage: xnuhost --image DIR [--kernel FILE] [--data DIR] [--session DIR] [--runtime DIR]\n"
         "               [--session-abi 1] [--mode takeover|bench] [--cpus N] [--ram SIZE|auto]\n"
         "               [--boot-args TEXT] [--display shm|drm|none] [--gpu auto|3d|2d] [--width W --height H]\n"
-        "               [--hz N] [--scale 2|3] [--display-format bgrx|rgba16f] [--display-pixels N]\n"
+        "               [--hz N] [--scale 2|3] [--display-format bgrx|rgba16f] [--display-pixels N] [--ipad-mode 0|1]\n"
         "               [--hw-backend samsung|treble] [--hw-backend-BRIDGE samsung|treble] [--hw-backend-fallback 0|1]\n"
         "               [--set haptics-native-impacts=0|1] (1: needs hw-backend-haptics=treble, hw-backend-fallback=0)\n"
         "               [--host-device auto|none|NAME] [--host-props FILE] [--host-root DIR]\n"
@@ -459,6 +461,9 @@ int xh_config_finish(xh_config *c)
   // The KMS back end scans out 32-bit pixels: half floats only go to a display helper (shm) or nowhere.
   if (c->display_format == XH_PIXELS_RGBA16F && !strcmp(c->display, "drm")) { fprintf(stderr, "xnuhost: display-format=rgba16f needs --display shm\n"); return -1; }
   if (!c->scale) c->scale = from_image.scale ? from_image.scale : 3;
+  // iPad mode: the pad identity wants a pad's points (1400x876 on a 2800x1752 panel, close to an 11-inch iPad's
+  // 1194x834), which is one point per two frame pixels; @3x would make it an iPhone-sized canvas.
+  if (c->ipad_mode) c->scale = 2;
   if (c->scale_fixup < 0) c->scale_fixup = from_image.scale_fixup < 0 ? 1 : from_image.scale_fixup;
   if (!c->text_fixups_length) { memcpy(c->text_fixups, from_image.text_fixups, sizeof c->text_fixups); c->text_fixups_length = from_image.text_fixups_length; }
   // Neither the command line nor the image set gave any: what the hosted kernel needs to start on this

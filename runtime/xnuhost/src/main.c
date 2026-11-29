@@ -509,6 +509,23 @@ static void audio_latency_arg(const br_audio_backend *audio, void *ctx)
   LOGI("audio: speaker latency %d frames (%d ms) measured by the helper: oneios-audio-latency=%d", frames, frames / 48, frames);
 }
 
+// iPad mode (ipad-mode=1): the image's iPhone18,2 identity tree is changed into an iPad17,3 (J820) before the device
+// tree is built. MobileGestalt reads model/compatible back as DeviceClass iPad and the product's idiom as pad, so UIKit
+// and SpringBoard take the pad layout; the UI scale is 2 (config.c). The chip, board id and the panel stay this phone's,
+// and the userland is still iOS 27's (an unsupported pairing: an experiment, not a supported iPadOS).
+static void ipad_identity(xl_adt_node *id)
+{
+  xl_adt_set_str(id, "model", "iPad17,3");
+  xl_adt_set_str(id, "target-type", "J820");
+  static const char compatible[] = "J820AP\0oneios,xnuhost";
+  xl_adt_set(id, "compatible", compatible, sizeof compatible);
+  xl_adt_node *product = xl_adt_child(id, "product");
+  if (product) {
+    xl_adt_set_str(product, "artwork-device-idiom", "pad");
+    xl_adt_set_u32(product, "artwork-scale-factor", 2);
+  }
+}
+
 static int boot(void)
 {
   const char *error = NULL;
@@ -644,6 +661,9 @@ static int boot(void)
   // iOS composites on the CPU unless both the host's 3D renderer and the image's Metal plug-in are there; then the
   // guest's frame is capped at display-pixels and SurfaceFlinger scales it up (docs/booter.md 2.8, docs/gpu.md).
   config.software_render = !gpu3d || !xh_image_has_metal(config.image);
+  // iPad mode's pad layout needs more points than a phone's: 2100x1314 (1050x657 points at @2x) is still 1.8x fewer
+  // pixels than the panel, so it keeps most of the lag fix.
+  if (config.ipad_mode && config.software_render && config.display_pixels < 2800000) config.display_pixels = 2800000;
   if (config.software_render)
     LOGI("display: the guest composites on the CPU (%s): its frame is capped at %u pixels (display-pixels=0 turns that off)",
          gpu3d ? "no Metal plug-in in the image" : "no 3D renderer on this phone", config.display_pixels);
@@ -858,8 +878,8 @@ static int boot(void)
   machine.dram_base = phys;
   machine.dram_size = window;
   machine.view_size = view;
-  machine.model = "iPhone18,2";
-  machine.target_type = "V54";           // its board: iOS finds com.apple.jetsamproperties.V54.plist by it (loader machine.c)
+  machine.model = config.ipad_mode ? "iPad17,3" : "iPhone18,2";
+  machine.target_type = config.ipad_mode ? "J820" : "V54";   // its board: iOS finds com.apple.jetsamproperties.V54.plist by it (loader machine.c)
   machine.display_width = fb_width;
   machine.display_height = fb_height;
   machine.display_scale = config.scale;
@@ -904,10 +924,22 @@ static int boot(void)
     uint8_t *data = read_file(config.identity, &size, 16 << 20);
     identity = data ? xl_adt_parse(data, size, &error) : NULL;
     if (!identity) { LOGE("identity tree %s: %s", config.identity, data ? error : strerror(errno)); return -1; }
+    if (config.ipad_mode) {
+      ipad_identity(identity);
+      LOGI("identity: iPad mode: model iPad17,3, target-type J820, /product artwork-device-idiom pad, UI scale @2x");
+    }
     machine.identity = identity;
   }
   xl_adt_node *tree = xl_machine_tree(&machine, &error);
   if (!tree) { LOGE("device tree: %s", error); return -1; }
+  // The identity tree has the /product idiom; without one machine.c writes a generic /product, so iPad mode adds it.
+  if (config.ipad_mode) {
+    xl_adt_node *product = xl_adt_find(tree, "product");
+    if (product) {
+      xl_adt_set_str(product, "artwork-device-idiom", "pad");
+      xl_adt_set_u32(product, "artwork-scale-factor", 2);
+    }
+  }
   // A device tree shipped beside the kernel replaces the generated one node by node at the top
   // level, except the nodes that describe this machine.
   xl_blob shipped = sidecar("adt", 16 << 20);
