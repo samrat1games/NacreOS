@@ -933,6 +933,10 @@ static int boot(void)
   if (!tree) { LOGE("device tree: %s", error); return -1; }
   // The identity tree has the /product idiom; without one machine.c writes a generic /product, so iPad mode adds it.
   if (config.ipad_mode) {
+    // libMobileGestalt reads the first compatible entry as the hardware model (machine.c); without an identity tree the
+    // generic one says only oneios,xnuhost, so the pad board goes in here as well.
+    static const char compatible[] = "J820AP\0oneios,xnuhost";
+    xl_adt_set(tree, "compatible", compatible, sizeof compatible);
     xl_adt_node *product = xl_adt_find(tree, "product");
     if (product) {
       xl_adt_set_str(product, "artwork-device-idiom", "pad");
