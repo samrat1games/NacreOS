@@ -66,6 +66,13 @@ SESSION="$STAGE/session"
 CTL="$STAGE/control"
 SELF="$STAGE/oneios_switch.sh"
 ABI=1
+# The Tab S8+ (SM-X806B) has no CONFIG_UDMABUF: its stock kernel cannot turn the guest's pages into the dma-bufs
+# KGSL imports. This runtime carries the out-of-tree module that does (kernel/udmabuf-5.10, built for exactly this
+# kernel and loaded only when the release string is this one); without it xnuhost takes its 2D path. See
+# docs/gpu.md.
+UDMABUF_KERNEL=5.10.236-android12-9-32140295-abX806BXXSBEZE1
+UDMABUF_SHA256=c04d25fc7cf7925b68fd71aaf90721e849eb919cf0a68b81f98b3c8ada93985e
+UDMABUF_KO="$STAGE/runtime/lib/udmabuf-5.10.236-X806BXXSBEZE1.ko"
 APP="${ONEIOS_APP:-0}"
 [ "$APP" = 1 ] || APP=0
 MODE="${1:-session}"
@@ -89,6 +96,26 @@ root_only() {
 }
 conf() { # <file> <key>: the value of key=value, first match
     sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
+}
+# The guest's pages as KGSL's dma-bufs (docs/gpu.md): the Tab S8+ stock kernel has no CONFIG_UDMABUF, so the runtime
+# carries a module for this one release string. Never fatal: without it the session runs, xnuhost's 2D path draws the
+# panel, and the log says why. Loaded after the preflight (--check changes nothing) and before xnuhost starts.
+udmabuf_load() {
+    [ ! -e "$T/dev/udmabuf" ] || { echo "GPU: udmabuf already registered"; return 0; }
+    kernel=$(cat "$T/proc/sys/kernel/osrelease" 2>/dev/null)
+    [ "$kernel" = "$UDMABUF_KERNEL" ] || { echo "GPU: no udmabuf module for kernel '$kernel' (the module is for $UDMABUF_KERNEL): 2D"; return 1; }
+    [ -f "$UDMABUF_KO" ] && root_only "$UDMABUF_KO" || { echo "GPU: $UDMABUF_KO is missing or not root's: 2D"; return 1; }
+    sum=$("$BB" sha256sum "$UDMABUF_KO" 2>/dev/null | awk '{ print $1 }')
+    [ -n "$sum" ] || sum=$(/system/bin/sha256sum "$UDMABUF_KO" 2>/dev/null | awk '{ print $1 }')
+    [ "$sum" = "$UDMABUF_SHA256" ] || { echo "GPU: udmabuf.ko has SHA-256 '$sum', not the pinned $UDMABUF_SHA256: not loaded, 2D"; return 1; }
+    err=$("$BB" insmod "$UDMABUF_KO" verify_only=0 2>&1)
+    if [ ! -e "$T/dev/udmabuf" ]; then err2=$(/system/bin/insmod "$UDMABUF_KO" verify_only=0 2>&1); [ -e "$T/dev/udmabuf" ] || err="$err $err2"; fi
+    if [ -e "$T/dev/udmabuf" ]; then
+        echo "GPU: udmabuf registered from the runtime module: xnuhost's 3D path is available"
+        return 0
+    fi
+    echo "GPU: udmabuf.ko did not register ($err): xnuhost stays 2D"
+    return 1
 }
 boot_id() { cat "$T/proc/sys/kernel/random/boot_id" 2>/dev/null; }
 # "dev:inode:size:mtime" of a file: what root recorded when it staged it.
@@ -1270,6 +1297,8 @@ echo "One UI's zygote: $(getprop init.svc.zygote); system_server: $(pidof system
 return_asked && end_for_return "xnuhost was started"
 
 echo "=== [4/5] $(date +%T) Starting xnuhost ==="
+# 3D before the guest: KGSL imports every guest BO (docs/gpu.md "Two lanes" and the Tab S8+ module).
+udmabuf_load
 screen status "Starting xnuhost"
 # A new mount namespace made from init's; --inner binds the stage over /data
 # there and execs xnuhost, so the pid it writes is xnuhost's own.
@@ -1317,7 +1346,11 @@ if [ -f "$DH" ] && [ ! -L "$DH" ] && [ -x "$DH" ] && root_only "$DH"; then
     # This session's log only: the boot screen's hand-off (display_up) reads its markers, and a
     # "first frame posted" of an earlier session must not end this session's boot screen early.
     [ -f "$CTL/display.log" ] && mv -f "$CTL/display.log" "$CTL/display.log.1" 2>/dev/null
-    "$BB" setsid "$DH" --session "$SESSION" --takeover --wait 60 </dev/null >>"$CTL/display.log" 2>&1 &
+    # 60 Hz, the iPhone's own rate and half the panel's 120: the guest renders in software until the Metal plug-in is
+    # in the image, and 120 asked it for twice the frames it can draw (runtime/display/README.md). ONEIOS_DISPLAY_HZ
+    # overrides it for a session with a working GPU plug-in. The helper reports the rate to xnuhost as well as voting
+    # it to surfaceflinger, so the guest's vsync matches.
+    "$BB" setsid "$DH" --session "$SESSION" --takeover --wait 60 --hz "${ONEIOS_DISPLAY_HZ:-60}" </dev/null >>"$CTL/display.log" 2>&1 &
     DP=$!
     echo "$DP" > "$CTL/display.pid"
     echo 0 2>/dev/null > "/proc/$DP/oom_score_adj"

@@ -71,8 +71,12 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   Then the display's projection is set to the active mode, unrotated, so the layer space is the panel's own
   pixels whatever rotation One UI left. If the mode is refused the panel stays as it was and the frame is
   scaled. The return restarts surfaceflinger, which forgets both. Without `--takeover` nothing of the display is
-  changed and the logical size comes from the display manager. The layer votes for the mode's highest refresh
-  rate (`setFrameRate`, 120 Hz on this panel), which is the rate the guest's vsync tick runs at.
+  changed and the logical size comes from the display manager. Without `--hz` the layer votes for the mode's
+  highest refresh rate (`setFrameRate`, 120 Hz on this panel), which is the rate the guest's vsync tick runs at.
+  `--hz N` caps both: the layer's vote and the rate the helper reports to xnuhost in its `panel` answer, so the
+  guest's vsync and its own frame clock follow. A session uses `--hz 60` (`oneios_switch.sh`,
+  `ONEIOS_DISPLAY_HZ` overrides it): the guest's software renderer draws no more than 60 frames a second, and
+  asking it for 120 doubled the work without showing more.
   Whether One UI's resolution setting is a panel mode or only a logical size on this phone is not known; the
   helper's `panel modes: active ..., native ...` line of the first run says.
 - **Frames.** The memfd is the frame (the default): xnuhost copies the guest's flushed rectangles into its shared
@@ -81,8 +85,11 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   surfaceflinger has nothing to compose. A frame's first four buffers, and every buffer the window has not handed
   out before, are filled whole: the window's other buffers may still hold an older frame, so a small damage rectangle
   alone would leave stale tiles. The layer's buffers are in the guest frame's own layout, so the copy is a `memcpy`:
-  an 8-bit frame (hello format 1) goes into `BGRA_8888` buffers (format 5; the layer is not marked opaque because of
-  the RenderEngine crash below, and the copy writes 255 into X, so it still looks opaque), a half-float frame (format
+  an 8-bit frame (hello format 1) goes into `RGBX_8888` buffers (format 2) when the phone offers them: the guest's
+  X byte is not alpha, so the layer is marked opaque and SurfaceFlinger can take it as an overlay instead of
+  blending it on the GPU every frame. With `--format bgra` (or no RGBX buffer) it goes into `BGRA_8888` (format 5);
+  that layer is not marked opaque because of the RenderEngine crash below, and the copy writes 255 into X, so it
+  still looks opaque. A half-float frame (format
   2, xnuhost's `display-format=rgba16f`) into `RGBA_FP16` buffers (format 22). If the phone gives no `BGRA_8888` buffer
   the helper falls back to `R,G,B,X` and swaps while it copies; with no `RGBA_FP16` one it falls back to `BGRA_8888`
   and encodes the half floats to sRGB, clamped (what is outside sRGB is lost).
@@ -142,6 +149,8 @@ oneios-display (--session DIR | --socket PATH) [--takeover] [--wait SECONDS] [--
 ```
 
 `--format` chooses among the 8-bit layouts only; a half-float frame always gets `RGBA_FP16` buffers first.
+`--hz N` is the refresh rate voted to surfaceflinger and reported to the guest (the mode's highest rate without it);
+the session passes 60 because the guest renders in software until the Metal plug-in is in the image.
 
 Exit codes: 0 the session ended or it was asked to stop, 2 usage or a missing file, 3 no socket or no usable
 hello, 4 the layer's buffers failed, 5 an exception (the framework's classes changed; the trace is on stderr),
@@ -316,9 +325,10 @@ SurfaceFlinger faults were in the session, and both are fixed here:
 - **The Skia RenderEngine abort.** `F RenderEngine: Unable to generate SkImage. isTextureValid:1
   dataspace:142671872`, then `F libc: Fatal signal 6 (SIGABRT)` in RenderEngine. The helper marked its
   `RGBA_8888` layer opaque; Android 16's RenderEngine converts such a layer to `RGB_888x`, cannot wrap its
-  `GL_RGBA8` texture as a SkImage, and aborts. The layer is now **not opaque** (`setOpaque(false)`); the copy
-  still writes 255 into X, so it looks opaque. A 20 s `displayctl test --size 1752x2800` posted 1639 frames with
-  no RenderEngine abort (the boot screen's layer is a separate renderer and keeps its own settings).
+  `GL_RGBA8` texture as a SkImage, and aborts. An RGBX_8888 layer is opaque without that conversion and is the
+  default now; a `--format bgra` layer is still **not opaque** (`setOpaque(false)`), and the copy writes 255 into
+  X, so it looks opaque. A 20 s `displayctl test --size 1752x2800` posted 1639 frames with no RenderEngine abort
+  (the boot screen's layer is a separate renderer and keeps its own settings).
 - **The null layer in `transactionReadyBufferCheck`.** After the boot screen ended, SurfaceFlinger (pid 16018)
   died with `SIGSEGV` at fault address `0x2654`, backtrace
   `SurfaceFlinger::transactionReadyBufferCheck(...)+392` → `TransactionHandler::flushTransactions()+424`

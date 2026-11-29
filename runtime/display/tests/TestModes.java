@@ -26,6 +26,8 @@ public final class TestModes {
         check(OneiOSDisplay.bufferFormat(1, 5) == 5 && OneiOSDisplay.bufferFormat(1, 2) == 2, "8-bit frames: B,G,R,A, or R,G,B,X when asked");
         check(OneiOSDisplay.bufferFormat(2, 2) == 22 && OneiOSDisplay.bufferFormat(2, 5) == 22, "half-float frames: RGBA_FP16 whatever --format says");
         check(OneiOSDisplay.bufferFormat(3, 5) == 0, "an unknown frame format: no buffer");
+        check(!OneiOSDisplay.blends(2) && OneiOSDisplay.blends(5) && OneiOSDisplay.blends(22),
+              "RGBX is opaque; BGRA and half-float keep their alpha");
         check(OneiOSDisplay.dataspace("auto") == -1 && OneiOSDisplay.dataspace("srgb") == 142671872 && OneiOSDisplay.dataspace("p3") == 143261696
               && OneiOSDisplay.dataspace("scrgb-linear") == 406913024 && OneiOSDisplay.dataspace("rec709") == -2, "dataspace names");
         check(OneiOSDisplay.colourModeName(9).equals("DISPLAY_P3") && OneiOSDisplay.colourModeName(0).equals("NATIVE")

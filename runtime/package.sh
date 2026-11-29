@@ -9,7 +9,8 @@
 #                          them as root from the staged runtime. Also written beside the package as
 #                          out/release/oneios-tool-VERSION-android-arm64 with its .sha256 (the same bytes)
 #   lib/                 what a helper loads that is not a program: oneios-display.dex (runtime/display, the
-#                          SurfaceControl layer that bin/oneios-display runs with app_process)
+#                          SurfaceControl layer that bin/oneios-display runs with app_process) and the Tab S8+
+#                          udmabuf module (runtime/modules, loaded by oneios_switch.sh for its exact kernel; docs/gpu.md)
 #   scripts/               runtime/scripts/* (session helpers), when there are any
 #   kernel/                the XNU built by kernel/ (out/kernel/current, or KERNEL_DIR), with its build record
 #   NOTICE, LICENSE        licences; the APSL notice when a kernel is inside
@@ -121,6 +122,18 @@ done
 if [ -e "$STAGE/bin/oneios-display" ]; then
   [ -f "$STAGE/bin/liboneios-display.so" ] && [ "$(head -c 4 "$STAGE/lib/oneios-display.dex" 2>/dev/null)" = "dex" ] ||
     { echo "package: bin/oneios-display without bin/liboneios-display.so or lib/oneios-display.dex" >&2; exit 1; }
+fi
+
+# 1b2. Loadable helpers that are not programs: the Tab S8+ udmabuf module (runtime/modules), under lib/. It is
+# kernel code, not an ELF Android loads: elf-check.sh counts it as a static ELF and leaves it alone. The switch loads
+# it only for its exact kernel release string and pinned SHA-256 (docs/gpu.md).
+if [ -d "$ROOT/runtime/modules" ]; then
+  mkdir -p "$STAGE/lib"
+  for module in "$ROOT"/runtime/modules/*.ko; do
+    [ -f "$module" ] || continue
+    cp "$module" "$STAGE/lib/" && chmod 0644 "$STAGE/lib/${module##*/}"
+    echo "package: lib/${module##*/}"
+  done
 fi
 
 # 1c. The IPSW profiles (profiles/*.toml: this repository's own text, the members' names, sizes and hashes, no

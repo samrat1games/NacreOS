@@ -10,6 +10,16 @@ probe; `gpuctl probe`, all four `routes` imports and `gpuctl submit` passed on A
 The guest then reported a DRM native context. Its first frame and a working iOS interface remain unverified.
 The module is not persistent and disappears at reboot; the temporary root must also be restored.
 
+**The module now ships and loads itself (2026-11-29).** The exact build that passed above is in
+`runtime/modules/udmabuf-5.10.236-X806BXXSBEZE1.ko` (SHA-256 `c04d25fc...93985e`, vermagic
+`5.10.236-android12-9-32140295-abX806BXXSBEZE1`), the runtime package puts it in `lib/`, and `oneios_switch.sh`
+loads it with `verify_only=0` just before xnuhost when `/dev/udmabuf` is absent. The load is gated three ways: the
+kernel's release string must be exactly that one, the file must be root-only, and its SHA-256 must match the pin.
+Any failure is logged and the session runs on the 2D path; a module of another kernel is never loaded. It stays
+loaded until the phone reboots (the previous test left it loaded for the boot). The stock kernel has no
+`CONFIG_UDMABUF`, so this is what makes `--gpu auto` choose 3D on this tablet. The first iOS frame and a working
+UI are still not verified.
+
 **State, plainly.** The host side is written, builds for Android and passes its tests on the PC. On the phone only
 `gpuctl` has run (2026-11-11, runtime 0.1.3, as root from the fork's Hardware checks): KGSL opened, the context and
 `GET_PARAM` worked, and the first buffer import failed with ENOMEM. The cause was found in Samsung's KGSL source and is

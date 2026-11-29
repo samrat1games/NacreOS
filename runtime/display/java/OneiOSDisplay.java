@@ -61,6 +61,14 @@ public final class OneiOSDisplay {
         return 0;
     }
 
+    /**
+     * Whether the layer's buffer carries real alpha and the compositor has to blend it. RGBX_8888 is the guest's
+     * BGRX frame with the unused byte ignored: opaque, and the only format that can take the overlay path.
+     */
+    static boolean blends(int bufferFormat) {
+        return bufferFormat != RGBX_8888;
+    }
+
     private static int run(String[] args) throws Exception {
         String socket = null, lib = null, ready = null;
         // The guest's BGRX frames have no alpha. RGBX is the buffer format that keeps SurfaceFlinger's Skia
@@ -99,8 +107,11 @@ public final class OneiOSDisplay {
         // Then the panel, then the frame: in a session xnuhost sizes the guest's frame from this report.
         Object transaction = TX.getConstructor().newInstance();
         int[] panel = panel(transaction, takeover && projection, takeover, logical);
-        log("reporting the panel to xnuhost: " + panel[0] + "x" + panel[1] + " at " + panel[2] + " Hz");
-        if (!nHello(handle, panel[0], panel[1], panel[2], direct)) { nClose(handle); return 3; }
+        // The rate the helper reports to xnuhost is the one it votes to surfaceflinger and the guest's vsync follows;
+        // --hz used to change only the vote, so the guest kept the panel's 120 while the layer ran at 60.
+        if (hz <= 0) hz = panel[2]; else panel[2] = hz;
+        log("reporting the panel to xnuhost: " + panel[0] + "x" + panel[1] + " at " + hz + " Hz");
+        if (!nHello(handle, panel[0], panel[1], hz, direct)) { nClose(handle); return 3; }
         int[] guest = nInfo(handle);
         int[] own = nBuffer(guest[3]);
         format = bufferFormat(guest[3], format);
@@ -108,7 +119,6 @@ public final class OneiOSDisplay {
         log("guest frame " + guest[0] + "x" + guest[1] + ", stride " + guest[2] + ", format " + guest[3]
             + (guest[3] == FRAME_RGBA16F ? " (R,G,B,A half float, linear extended sRGB)" : " (B,G,R,X 8-bit sRGB)")
             + "; layer buffers in format " + format + ", dataspace " + Integer.toHexString(dataspace));
-        if (hz <= 0) hz = panel[2];
         int[] fit = nFit(guest[0], guest[1], panel[0], panel[1]);
         log("panel " + panel[0] + "x" + panel[1] + " at " + hz + " Hz; the frame at " + fit[0] + "," + fit[1] + " " + fit[2] + "x" + fit[3]);
 
@@ -143,15 +153,21 @@ public final class OneiOSDisplay {
                 log("the layer could not be scaled: the frame shows at its own size");
             if (!tx(transaction, "setPosition", new Class<?>[]{SC, float.class, float.class}, layer, (float) fit[0], (float) fit[1]))
                 log("the layer could not be placed");
-            // Not opaque: SurfaceFlinger's Skia RenderEngine (Android 16) turns an opaque RGBA_8888 layer into
-            // RGB_888x and then cannot make a SkImage from its GL_RGBA8 texture; it aborts and the panel goes black
-            // (the Tab S8+, 2026-11-28). The guest's X byte is not alpha, so the copy writes 255 there: the layer
-            // still looks opaque, without that conversion.
-            tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, false);
-            // ...and not at alpha 1.0 either: RenderEngine still takes that for opaque (see the boot renderer),
-            // so 0.999 keeps the premultiplied path that can wrap an RGBA8 texture.
-            if (!tx(transaction, "setAlpha", new Class<?>[]{SC, float.class}, layer, 0.999f))
-                log("the layer could not be made a hair transparent; the compositor may abort on it");
+            // RGBX is the default buffer for the guest's BGRX frames: it has no alpha, so the layer is opaque and
+            // SurfaceFlinger can take it as an overlay instead of blending a full-screen RGBA layer on the GPU every
+            // frame. A BGRA or half-float frame still blends, and for those the old 0.999 path stays: the Skia
+            // RenderEngine of Android 16 turns an opaque RGBA_8888 layer into RGB_888x and aborts in the Tab S8+ when
+            // it cannot wrap the GL_RGBA8 texture (2026-11-28). The RGBX buffer never takes that route.
+            if (blends(format)) {
+                tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, false);
+                // ...and not at alpha 1.0 either: RenderEngine still takes that for opaque (see the boot renderer),
+                // so 0.999 keeps the premultiplied path that can wrap an RGBA8 texture.
+                if (!tx(transaction, "setAlpha", new Class<?>[]{SC, float.class}, layer, 0.999f))
+                    log("the layer could not be made a hair transparent; the compositor may abort on it");
+            } else {
+                tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, true);
+                tx(transaction, "setAlpha", new Class<?>[]{SC, float.class}, layer, 1.0f);
+            }
             if (!tx(transaction, "setFrameRate", new Class<?>[]{SC, float.class, int.class}, layer, (float) hz, 0))
                 log("no frame rate vote: surfaceflinger keeps its own refresh rate");
             place(transaction, layer, TOP);
