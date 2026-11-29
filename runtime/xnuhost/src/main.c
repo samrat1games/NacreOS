@@ -924,12 +924,11 @@ static int boot(void)
     uint8_t *data = read_file(config.identity, &size, 16 << 20);
     identity = data ? xl_adt_parse(data, size, &error) : NULL;
     if (!identity) { LOGE("identity tree %s: %s", config.identity, data ? error : strerror(errno)); return -1; }
-    if (config.ipad_mode) {
-      ipad_identity(identity);
-      LOGI("identity: iPad mode: model iPad17,3, target-type J820, /product artwork-device-idiom pad, UI scale @2x");
-    }
+    if (config.ipad_mode) ipad_identity(identity);
     machine.identity = identity;
   }
+  if (config.ipad_mode)
+    LOGI("identity: iPad mode: model iPad17,3, target-type J820, /product artwork-device-idiom pad, UI scale @2x");
   xl_adt_node *tree = xl_machine_tree(&machine, &error);
   if (!tree) { LOGE("device tree: %s", error); return -1; }
   // The identity tree has the /product idiom; without one machine.c writes a generic /product, so iPad mode adds it.
