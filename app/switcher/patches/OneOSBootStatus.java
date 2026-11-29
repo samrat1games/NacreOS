@@ -41,6 +41,13 @@ public final class OneOSBootStatus {
         call(transaction, "setLayer", new Class<?>[]{sc, int.class}, layer, 2_000_000_000);
         call(transaction, "setLayerStack", new Class<?>[]{sc, int.class}, layer, 0);
         call(transaction, "show", new Class<?>[]{sc}, layer);
+        // SurfaceFlinger's Skia RenderEngine (Android 16) treats an RGBA_8888 layer whose alpha is exactly
+        // 1.0 as opaque, converts it to RGB_888x and then cannot wrap its GL_RGBA8 texture; it aborts and the
+        // panel goes black at the handoff (the Tab S8+, 2026-11-28). setOpaque(false) alone does not keep it
+        // out of that path here, so the alpha is a hair under 1: premultiplied composition, no conversion,
+        // and the boot screen is 0.1% dimmer at worst.
+        call(transaction, "setOpaque", new Class<?>[]{sc, boolean.class}, layer, false);
+        call(transaction, "setAlpha", new Class<?>[]{sc, float.class}, layer, 0.999f);
         call(transaction, "apply", new Class<?>[]{});
         System.err.println("Handoff transaction applied");
         int[] size = dimensions();
@@ -60,8 +67,8 @@ public final class OneOSBootStatus {
         if (icon == null) throw new IllegalStateException("OneOS icon missing");
         Typeface.class.getMethod("loadPreinstalledSystemFontMap").invoke(null);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        BootGames games = args.length == 3 ? new BootGames() : null;
-        if (games != null) games.start();
+        // Only the logo: no game, no buttons, no title, no status line. The third argument is still the
+        // layer's upper bound in seconds (boot_status.sh "ios").
         // The third argument (iOS 27, boot_status.sh "ios"): this layer's upper bound in seconds.
         long bound = 600;
         if (args.length == 3) try { bound = Math.max(10, Math.min(7200, Long.parseLong(args[2]))); } catch (NumberFormatException plain) { }
@@ -81,48 +88,12 @@ public final class OneOSBootStatus {
                 Canvas canvas = surface.lockCanvas(null);
                 try {
                     canvas.drawColor(Color.rgb(1, 1, 2));
+                    // The logo alone, centred: no title, no status, no hint and no game. The way back is the
+                    // session's own (the return watcher and oneios_return.sh), not a control on this layer.
                     boolean wide = size[0] > size[1];
                     float unit = Math.min(size[0] / (wide ? 1230f : 412f), size[1] / 928f);
-                    boolean verbose = read(dir, "verbose", "0").equals("1");
-                    float group = (verbose ? 327 : 274) * unit;
-                    float top = (size[1] - group) / 2f;
                     float edge = 180 * unit;
-                    canvas.drawBitmap(icon, null, new RectF((size[0]-edge)/2, top, (size[0]+edge)/2, top+edge), paint);
-                    paint.setColor(Color.WHITE);
-                    paint.setTextAlign(Paint.Align.CENTER);
-                    paint.setTypeface(Typeface.create("sec", Typeface.BOLD));
-                    paint.setTextSize(36 * unit);
-                    String title = read(dir, "title", "Returning to One UI");
-                    fit(paint, title, size[0] - 40 * unit);
-                    canvas.drawText(title, size[0]/2f, top + 267*unit, paint);
-                    // A hint (iOS 27: the way back to One UI) is drawn near the bottom edge, and the
-                    // status above it may then be a sentence: both wrap instead of shrinking.
-                    String hint = read(dir, "hint", "");
-                    if (verbose) {
-                        paint.setTypeface(Typeface.create("sec", Typeface.NORMAL));
-                        paint.setTextSize(24 * unit);
-                        String status = read(dir, "status", "Waiting for boot events");
-                        if (hint.isEmpty()) {
-                            if (status.length() > 120) status = status.substring(0, 117) + "…";
-                            fit(paint, status, size[0] - 40*unit);
-                            canvas.drawText(status, size[0]/2f, top + 320*unit, paint);
-                        } else {
-                            if (status.length() > 240) status = status.substring(0, 237) + "…";
-                            paint.setTextSize(22 * unit);
-                            float y = top + 320*unit;
-                            for (String line : wrap(paint, status, size[0] - 48*unit, 4)) { line(canvas, paint, line, size[0], y, unit); y += 30*unit; }
-                        }
-                    }
-                    if (!hint.isEmpty()) {
-                        if (hint.length() > 160) hint = hint.substring(0, 157) + "…";
-                        paint.setTypeface(Typeface.create("sec", Typeface.NORMAL));
-                        paint.setTextSize(18 * unit);
-                        paint.setColor(Color.rgb(170, 170, 178));
-                        java.util.List<String> lines = wrap(paint, hint, size[0] - 48*unit, 3);
-                        float y = size[1] - 56*unit - (lines.size() - 1) * 26*unit;
-                        for (String line : lines) { line(canvas, paint, line, size[0], y, unit); y += 26*unit; }
-                    }
-                    if (games != null) games.draw(canvas, paint, size[0], size[1], android.os.SystemClock.elapsedRealtime());
+                    canvas.drawBitmap(icon, null, new RectF((size[0]-edge)/2, (size[1]-edge)/2, (size[0]+edge)/2, (size[1]+edge)/2), paint);
                 } finally { surface.unlockCanvasAndPost(canvas); }
                 // Readiness is published only after posting a real frame.
                 if (!generation.equals(read(dir, "generation", ""))) break;
@@ -136,12 +107,23 @@ public final class OneOSBootStatus {
                 Thread.sleep(150);
             }
         } finally {
-            if (games != null) games.stop();
-            try { call(transaction, "remove", new Class<?>[]{sc}, layer); call(transaction, "apply", new Class<?>[]{}); } catch (Exception ignored) { }
-            surface.release();
+            // Stop the producer and drain its buffers. The layer itself is NOT removed: SurfaceFlinger (Android 16)
+            // checks the layer of every buffer transaction in transactionReadyBufferCheck, a BLASTBufferQueue
+            // transaction already sent can arrive after remove, and the null layer then aborts the compositor
+            // (the Tab S8+, 2026-11-28). release()/destroy() stop new buffers; hiding the layer takes it off the
+            // screen, and the process holds it (below) until the return kills it.
+            try { surface.release(); } catch (Exception ignored) { }
             try { call(queue, "destroy", new Class<?>[]{}); } catch (Exception ignored) { }
-            if (read(dir, "ready", "").equals(Process.myPid() + " " + generation)) new File(dir, "ready").delete();
+            try {
+                call(transaction, "setVisibility", new Class<?>[]{sc, boolean.class}, layer, false);
+                call(transaction, "setAlpha", new Class<?>[]{sc, float.class}, layer, 0f);
+                call(transaction, "apply", new Class<?>[]{});
+            } catch (Exception ignored) { }
         }
+        // The layer outlives the boot screen: a queued buffer transaction can still reach SurfaceFlinger after
+        // this process would exit, and client death removes the layer just like remove does. The return's
+        // bootui_end kills this process, after the session, when no boot buffer is left.
+        while (layer != null) Thread.sleep(60000);
     }
     /** One centred line; a single word wider than the screen is shrunk for this line only. */
     private static void line(Canvas canvas, Paint p, String s, int width, float y, float unit) {

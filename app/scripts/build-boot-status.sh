@@ -9,6 +9,6 @@ d8=$(find "$sdk/build-tools" -name d8 | sort -V | tail -1)
 [ -n "$jar" ] && [ -n "$d8" ]
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-"$javac" --release 17 -cp "$jar" -d "$tmp" switcher/patches/OneOSBootStatus.java switcher/patches/BootGames.java
-"$d8" --min-api 31 --lib "$jar" --output "$tmp" "$tmp/OneOSBootStatus.class" "$tmp/BootGames.class"
+"$javac" --release 17 -cp "$jar" -d "$tmp" switcher/patches/OneOSBootStatus.java
+"$d8" --min-api 31 --lib "$jar" --output "$tmp" "$tmp/OneOSBootStatus.class"
 cp "$tmp/classes.dex" switcher/assets/OneOSBootStatus.dex

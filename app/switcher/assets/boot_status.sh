@@ -217,6 +217,14 @@ if [ "${1:-}" = supervise ]; then
     fi
     stop_worker() {
         [ -n "${worker:-}" ] || return 0
+        # iOS 27's handoff: after its first frame the renderer hides its layer and holds it (see
+        # OneOSBootStatus.java: a queued BLAST buffer transaction after remove aborts SurfaceFlinger in
+        # transactionReadyBufferCheck, the Tab S8+, 2026-11-28). oneios_return.sh's bootui_end kills it.
+        # Before the first frame there is no buffer to lose, so a stopped boot screen still ends it here.
+        if [ "$source" = ios ] && [ -f "$ONEOS_BOOT_DIR/stop" ] && [ -f "$ONEOS_BOOT_DIR/ready" ] &&
+           [ "$(cut -d' ' -f1 "$ONEOS_BOOT_DIR/ready" 2>/dev/null)" = "$worker" ]; then
+            return 0
+        fi
         case "$(cat "/proc/$worker/cmdline" 2>/dev/null | tr '\0' ' ')" in
             *"OneOSBootStatus $ONEOS_BOOT_DIR $generation"*) kill "$worker" 2>/dev/null ;;
         esac

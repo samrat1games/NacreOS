@@ -22,7 +22,11 @@ and requested operations, not synthetic progress or guaranteed service readiness
 The status directory is `$STAGE/data/oneos_bootui` (guest: `/data/oneos_bootui`).
 Entry and return use separate generation tokens. The supervisor reconnects when
 the compositor changes and stops at the new framework's display-ready event or
-boot animation completion, with a ten-minute upper bound. The original frozen
+boot animation completion, with a ten-minute upper bound. On teardown the renderer releases its `Surface` and
+destroys its `BLASTBufferQueue` **before** it removes its layer: Android 16's SurfaceFlinger aborts in
+`transactionReadyBufferCheck` when a queued buffer transaction outlives the layer (fault address `0x2654`, the Tab
+S8+, 2026-11-28). The iOS display helper, which removes the same kind of layer at handoff, uses that order too
+(`runtime/display/README.md`, "Two SurfaceFlinger crashes in one session"). The original frozen
 splash is retained when the live renderer is unavailable. Reboot fallback,
 return keys, the return watchdog and stage/signature/hash checks are unchanged.
 On return, the last splash frame is held before stopping ColorOS's framework,
