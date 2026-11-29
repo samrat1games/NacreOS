@@ -93,7 +93,9 @@ oneos/                the contract with the OneOS fork (akshaynexus/OneOS, branc
 
 ## License
 
-No license file yet — all rights reserved until the owner adds one.
+This repository is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). It derives from
+[OneiOS](https://github.com/akshaynexus/OneiOS), which is MIT licensed ([LICENSE-OneiOS](LICENSE-OneiOS)); its
+authors are credited below.
 
 ## Credits
 
