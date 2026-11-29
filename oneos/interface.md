@@ -153,7 +153,9 @@ SELinux stays as One UI had it, usually Enforcing), detached, in a **new mount n
 
   The same values are in the environment: `ONEIOS_SESSION_ABI`, `ONEIOS_MODE`, `ONEIOS_RUNTIME`,
   `ONEIOS_IMAGE`, `ONEIOS_DATA`, `ONEIOS_SESSION`, and `TMPDIR=/data/session/tmp`.
-  The binary named by `runtime.json`'s `xnuhost` is what runs (the path above is the usual one).
+  The binary named by `runtime.json`'s `xnuhost` is what runs (the path above is the usual one). On an SM-X8*/SM-X9*
+  tablet the fork's switch adds `--ipad-mode=1` after the fixed words when `xnuhost --help` names it, so an older
+  runtime gets the command line above unchanged; `ONEIOS_IPAD=0` turns it off (`docs/booter.md` 2.8).
 - Must be runnable there: static, or linked only against `/system` and `/apex` libraries.
 
 What is running around it: One UI's kernel, init, vendor HALs, **surfaceflinger and the vendor composer**

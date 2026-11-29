@@ -750,7 +750,13 @@ case "$MODE" in
             esac
         fi
         IPAD_ARG=
-        [ "$IPAD" = 1 ] && IPAD_ARG=--ipad-mode=1
+        # An older runtime rejects an unknown option (and ABI 1's command line is fixed): pass it only when the binary
+        # names it. --help is the cheapest check and boots nothing.
+        if [ "$IPAD" = 1 ] && "/data/runtime/$R_XNUHOST" --help 2>&1 | grep -q -- '--ipad-mode'; then
+            IPAD_ARG=--ipad-mode=1
+        elif [ "$IPAD" = 1 ]; then
+            echo "oneios inner: runtime has no --ipad-mode: the iPhone identity stays"
+        fi
         exec "/data/runtime/$R_XNUHOST" --session-abi $ABI --mode takeover $IPAD_ARG \
             --runtime /data/runtime --image /data/image --data /data/data --session /data/session
         echo "oneios inner: could not exec xnuhost"
