@@ -40,7 +40,7 @@ public final class OneiOSDisplay {
 
     private static int usage() {
         log("usage: oneios-display (--session DIR | --socket PATH) [--takeover] [--wait SECONDS] [--logical WxH]"
-            + " [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection] [--no-direct]");
+            + " [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection] [--direct]");
         return 2;
     }
 
@@ -63,14 +63,18 @@ public final class OneiOSDisplay {
 
     private static int run(String[] args) throws Exception {
         String socket = null, lib = null, ready = null;
-        int wait = 30, hz = 0, format = BGRA_8888, dataspace = -1;
-        boolean takeover = false, projection = true, direct = true;
+        // The guest's BGRX frames have no alpha. RGBX is the buffer format that keeps SurfaceFlinger's Skia
+        // RenderEngine from taking an RGBA_8888 layer for opaque, converting it to RGB_888x and aborting when it
+        // cannot wrap the GL_RGBA8 texture (the Tab S8+, 2026-11-28). --format bgra asks for the old layout.
+        int wait = 30, hz = 0, format = RGBX_8888, dataspace = -1;
+        boolean takeover = false, projection = true, direct = false;
         int[] logical = null;
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             if (a.equals("--takeover")) { takeover = true; continue; }
             if (a.equals("--no-projection")) { projection = false; continue; }
-            if (a.equals("--no-direct")) { direct = false; continue; }   // xnuhost copies every frame into the memfd, as before
+            if (a.equals("--direct")) { direct = true; continue; }       // guest RAM straight to the layer; opt-in (artefacts on the Tab S8+, 2026-11-29)
+            if (a.equals("--no-direct")) { direct = false; continue; }   // the default, still accepted
             if (i + 1 >= args.length) return usage();
             String v = args[++i];
             if (a.equals("--session")) { socket = v + "/display.sock"; ready = v + "/ready"; }
@@ -139,7 +143,15 @@ public final class OneiOSDisplay {
                 log("the layer could not be scaled: the frame shows at its own size");
             if (!tx(transaction, "setPosition", new Class<?>[]{SC, float.class, float.class}, layer, (float) fit[0], (float) fit[1]))
                 log("the layer could not be placed");
-            tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, true);   // the guest's X byte is not alpha
+            // Not opaque: SurfaceFlinger's Skia RenderEngine (Android 16) turns an opaque RGBA_8888 layer into
+            // RGB_888x and then cannot make a SkImage from its GL_RGBA8 texture; it aborts and the panel goes black
+            // (the Tab S8+, 2026-11-28). The guest's X byte is not alpha, so the copy writes 255 there: the layer
+            // still looks opaque, without that conversion.
+            tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, false);
+            // ...and not at alpha 1.0 either: RenderEngine still takes that for opaque (see the boot renderer),
+            // so 0.999 keeps the premultiplied path that can wrap an RGBA8 texture.
+            if (!tx(transaction, "setAlpha", new Class<?>[]{SC, float.class}, layer, 0.999f))
+                log("the layer could not be made a hair transparent; the compositor may abort on it");
             if (!tx(transaction, "setFrameRate", new Class<?>[]{SC, float.class, int.class}, layer, (float) hz, 0))
                 log("no frame rate vote: surfaceflinger keeps its own refresh rate");
             place(transaction, layer, TOP);
@@ -147,17 +159,21 @@ public final class OneiOSDisplay {
             log("layer up");
             result = nRun(handle, surface, format, dataspace, ready);
         } finally {
+            // Stop both producers and drain their buffers before the layers go: removing a layer first can leave a
+            // queued buffer transaction whose layer is gone, and SurfaceFlinger (Android 16) aborts in
+            // transactionReadyBufferCheck on the null layer (the Tab S8+, 2026-11-28). release()/destroy() first;
+            // the remove transaction then has no buffer of these layers left.
+            for (Object s : new Object[]{surface, backSurface}) if (s != null) quiet(s, "release");
+            for (Object q : new Object[]{queue, backQueue}) if (q != null) quiet(q, "destroy");
             for (Object gone : new Object[]{layer, back}) {
                 if (gone == null) continue;
                 if (!tx(transaction, "remove", new Class<?>[]{SC}, gone)) tx(transaction, "hide", new Class<?>[]{SC}, gone);
             }
             tx(transaction, "apply", new Class<?>[]{});
-            for (Object s : new Object[]{surface, backSurface}) if (s != null) quiet(s, "release");
-            for (Object q : new Object[]{queue, backQueue}) if (q != null) quiet(q, "destroy");
             nClose(handle);
         }
         log("layer removed");
-        return result < 0 ? 4 : 0;
+        return result == -4 ? 6 : result < 0 ? 4 : 0;
     }
 
     // ---- layers -------------------------------------------------------------------------------

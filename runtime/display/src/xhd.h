@@ -97,6 +97,9 @@ void xhd_damage_free(struct xhd_damage *d);
 // Hashes the pending frame (all of it) and compares: 0 with *dirty the bounding rectangle of the tiles that differ from
 // what is shown (w == 0: the frame is what the layer already shows; nothing to post), or -errno (as xhd_copy_direct).
 int  xhd_direct_damage(const struct xhd_direct *dir, struct xhd_damage *d, struct xhd_rect *dirty);
+// The same for the memfd frame (B,G,R,X only): the guest flushes its whole surface, so the helper finds the change
+// itself; with this the shm path copies a changed tile, not the frame. 0 or -ENOTSUP for a format it does not hash.
+int  xhd_frame_damage(const struct xhd_frame *frame, struct xhd_damage *d, struct xhd_rect *dirty);
 // The frame just hashed is in the layer now (posted whole or its damage over the rest).
 void xhd_damage_commit(struct xhd_damage *d);
 uint64_t xhd_hash_pixels(uint64_t state[4], const uint8_t *p, size_t bytes, size_t at);   // (for the tests)

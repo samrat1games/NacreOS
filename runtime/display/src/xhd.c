@@ -336,6 +336,34 @@ int xhd_direct_damage(const struct xhd_direct *dir, struct xhd_damage *d, struct
   return 0;
 }
 
+int xhd_frame_damage(const struct xhd_frame *frame, struct xhd_damage *d, struct xhd_rect *dirty)
+{
+  memset(dirty, 0, sizeof *dirty);
+  if (frame->format != XHD_FORMAT_BGRX || !frame->pixels || frame->stride < frame->width * 4) return -ENOTSUP;
+  uint32_t width = frame->width < d->width ? frame->width : d->width;
+  uint32_t height = frame->height < d->height ? frame->height : d->height;
+  uint32_t x0 = UINT32_MAX, x1 = 0, y0 = UINT32_MAX, y1 = 0;
+  for (uint32_t row = 0; row < height; row++)
+    for (uint32_t t = 0; t < XHD_TILES; t++) {
+      uint32_t x = t * d->tile, w = x >= width ? 0 : (width - x < d->tile ? width - x : d->tile);
+      if (!w) continue;
+      // The row is contiguous in the memfd, so one hash over its B,G,R bytes is enough; the tile's width is part of the
+      // value, as in the direct path, so a short last tile never matches a full one.
+      struct hash_ctx h = { { 1, 2, 3, 4 }, 0 };
+      h.at = xhd_hash_pixels(h.lane, frame->pixels + (size_t)row * frame->stride + (size_t)x * 4, (size_t)w * 4, 0);
+      uint64_t v = h.lane[0] ^ (h.lane[1] * 3) ^ (h.lane[2] * 5) ^ (h.lane[3] * 7) ^ ((uint64_t)w << 48),
+               *slot = &d->next[(size_t)row * XHD_TILES + t];
+      *slot = v;
+      if (d->valid && d->shown[(size_t)row * XHD_TILES + t] == v) continue;
+      if (x < x0) x0 = x;
+      if (x + w > x1) x1 = x + w;
+      if (row < y0) y0 = row;
+      y1 = row + 1;
+    }
+  if (y0 != UINT32_MAX) *dirty = (struct xhd_rect){ x0, y0, x1 - x0, y1 - y0 };
+  return 0;
+}
+
 void xhd_damage_commit(struct xhd_damage *d)
 {
   uint64_t *t = d->shown;

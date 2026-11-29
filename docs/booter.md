@@ -1192,11 +1192,12 @@ The `blk.c` flush counts and times count every `fdatasync`, whichever side (vCPU
   message the other way, straight after it connects: `panel {"XHDP", width, height, hz, flags}`. The helper that
   owns the layer and copies from the memfd is `runtime/display` (`bin/oneios-display`, started by the fork's
   switch on One UI's side; its README has the phone test).
-- **Direct frames: one copy a frame on the host, not two.** The guest's display driver scans out the compositor's
-  own surface (`SET_SCANOUT_BLOB` of a guest blob, then a whole-frame `RESOURCE_FLUSH`; its swap statistics count
-  these as `copy`, but the guest copies nothing). Before, xnuhost copied that surface into the memfd (18 MB a frame
-  at 1440x3120) and the helper copied the memfd into its layer's buffer. A helper that sets `flags` bit 0 (the
-  current one does, `--no-direct` turns it off) is sent `memory {"XHDM", RAM bytes low, high, slots, slot bytes}`
+- **Direct frames: one copy a frame on the host, not two (opt-in, `--direct`).** The guest's display driver scans
+  out the compositor's own surface (`SET_SCANOUT_BLOB` of a guest blob, then a whole-frame `RESOURCE_FLUSH`; its swap
+  statistics count these as `copy`, but the guest copies nothing). Before, xnuhost copied that surface into the memfd
+  (18 MB a frame at 1440x3120) and the helper copied the memfd into its layer's buffer. On the Tab S8+ (2026-11-29)
+  the direct path showed wrong and stale tiles, so the helper now asks for the memfd by default and `--direct` turns
+  this path on for a test. A helper that sets `flags` bit 0 is sent `memory {"XHDM", RAM bytes low, high, slots, slot bytes}`
   with the RAM memfd and a table memfd once the RAM is mapped, and maps both read-only. Each flush of a blob
   scanout in B,G,R,X/A is then `frame {"XHDS", slot, seq low, seq high, 0}`: that slot of the table (4 of them) has
   the frame's offset, stride, size, changed rectangle and its segments as RAM memfd offsets, and the helper copies

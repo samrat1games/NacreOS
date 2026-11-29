@@ -171,9 +171,13 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
   }
   struct xhd_rect pending = { 0, 0, f->width, f->height };
   struct xhd_direct *direct = &c->direct;
-  struct xhd_damage damage;
+  struct xhd_damage damage, mem_damage;
   bool hashing = !xhd_damage_init(&damage, f->width, f->height);
   if (!hashing) fprintf(stderr, "oneios-display: no memory for the damage hashes: every direct frame is copied whole\n");
+  bool mem_hashing = !xhd_damage_init(&mem_damage, f->width, f->height);
+  if (!mem_hashing) fprintf(stderr, "oneios-display: no memory for the memfd damage hashes: every frame is copied whole\n");
+  uint8_t *last_bits = NULL;
+  int last_stride = 0;
   unsigned long frames = 0, direct_frames = 0, refused = 0, held_flushes = 0;
   bool announced = false, held = false;
   struct timespec hold_start;
@@ -197,9 +201,23 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
     if (hold) { if (ready > 0) held_flushes++; continue; }
     if (!pending.w && !direct->pending) continue;
     // What has to be drawn: xnuhost's own damage (the memfd), and the direct frame's changed tiles.
-    struct xhd_rect want = pending, changed = { 0, 0, 0, 0 };
-    int hashed = -1;
+    struct xhd_rect want = pending, changed = { 0, 0, 0, 0 }, mem_changed = { 0, 0, 0, 0 };
+    int hashed = -1, mem_hashed = -1;
     long long th = now_us();
+    if (!direct->pending && mem_hashing) {
+      mem_hashed = xhd_frame_damage(f, &mem_damage, &mem_changed);
+      st.hash_us += now_us() - th;
+      if (!mem_hashed) {
+        if (!mem_changed.w && frames >= 4) {
+          // The memfd is already what the layer shows: no buffer, no copy. (The guest flushes whole, so its flush alone
+          // says nothing about the damage.)
+          pending = (struct xhd_rect){ 0, 0, 0, 0 };
+          st.unchanged++;
+          goto stats;
+        }
+        want = mem_changed;
+      }
+    }
     if (direct->pending) {
       hashed = hashing ? xhd_direct_damage(direct, &damage, &changed) : -ENOMEM;
       if (hashed) changed = (struct xhd_rect){ 0, 0, f->width, f->height };        // copied whole (or refused below)
@@ -212,6 +230,9 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
       }
       xhd_rect_union(&want, &changed);
     }
+    // Only the damage the guest (or the hash) named: asking for the whole buffer every frame makes the window wait
+    // seconds for a free buffer under SurfaceFlinger's composition (the Tab S8+, 2026-11-29). A fresh buffer is still
+    // copied whole below, so nothing rotated in is left undefined.
     ARect dirty = { (int32_t)want.x, (int32_t)want.y, (int32_t)(want.x + want.w), (int32_t)(want.y + want.h) };
     if (frames < 4 || !want.w) dirty = (ARect){ 0, 0, (int32_t)f->width, (int32_t)f->height };
     ANativeWindow_Buffer buffer;
@@ -238,13 +259,13 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
     uint32_t height = (uint32_t)buffer.height < f->height ? (uint32_t)buffer.height : f->height;
     bool usable = buffer.width > 0 && buffer.height > 0 && buffer.stride >= buffer.width;
     int swap = buffer.format != FORMAT_BGRA_8888;
-    // The rectangle the window wants drawn (it may hand out more than was asked: a new buffer, the first ones).
-    if (dirty.left < 0) dirty.left = 0;
-    if (dirty.top < 0) dirty.top = 0;
-    struct xhd_rect fill = { 0, 0, 0, 0 };
-    if (dirty.right > dirty.left && dirty.bottom > dirty.top)
-      fill = (struct xhd_rect){ (uint32_t)dirty.left, (uint32_t)dirty.top, (uint32_t)(dirty.right - dirty.left), (uint32_t)(dirty.bottom - dirty.top) };
-    if (frames < 4) fill = (struct xhd_rect){ 0, 0, f->width, f->height };
+    // A buffer the helper has not filled yet (the window rotates three or four): its other pixels are undefined, so
+    // the whole frame goes in. The same buffer takes only the changed tiles.
+    bool fresh = buffer.bits != last_bits || buffer.stride != last_stride;
+    // What to copy: the change the hash found (or xnuhost's damage when the frame cannot be hashed), and the whole
+    // frame for the first buffers and every buffer the window has not handed us before.
+    struct xhd_rect fill = want;
+    if (frames < 4 || fresh) fill = (struct xhd_rect){ 0, 0, f->width, f->height };
     int direct_failed = 0;
     // The buffer's own format decides the copy (RGBA_8888 and RGBX_8888 are both R,G,B bytes).
     int layout = buffer.format == FORMAT_BGRA_8888 || buffer.format == FORMAT_RGBA_FP16 ? buffer.format : FORMAT_RGBX_8888;
@@ -267,11 +288,23 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
         if (direct->pending) { refused++; direct_failed = 1; }
         struct xhd_rect r = direct_frames ? pending : fill;
         if (r.w && xhd_rect_clip(&r, width, height)) xhd_copy(buffer.bits, (size_t)buffer.stride * bytes, layout, f->pixels, f->stride, f->format, r);
+        if (!mem_hashed) xhd_damage_commit(&mem_damage);
         damage.valid = 0;
       }
     }
     long long t2 = now_us();
-    ANativeWindow_unlockAndPost(window);
+    int posted = ANativeWindow_unlockAndPost(window);
+    if (posted < 0) {
+      // The compositor is gone (a SurfaceFlinger restart): posting again would send a buffer transaction for a layer
+      // the new SurfaceFlinger does not know, and it aborts in transactionReadyBufferCheck (the Tab S8+, 2026-11-28).
+      // Leave the layer to the compositor and let the session's return path run.
+      fprintf(stderr, "oneios-display: posting the frame failed (%s): the compositor is gone; stopping\n", strerror(-posted));
+      if (direct->pending) { xhd_send_done(c->fd, direct->seq, XHD_DONE_FAILED); direct->pending = 0; }
+      result = -4;
+      break;
+    }
+    last_bits = buffer.bits;
+    last_stride = buffer.stride;
     if (direct->pending) {
       if (!direct_failed && !hashed && !pending.w) xhd_damage_commit(&damage);
       xhd_send_done(c->fd, direct->seq, direct_failed ? XHD_DONE_FAILED : 0);
@@ -307,6 +340,7 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
     }
   }
   xhd_damage_free(&damage);
+  xhd_damage_free(&mem_damage);
   ANativeWindow_release(window);
   fprintf(stderr, "oneios-display: %s after %lu frames\n", result == 0 ? "the socket closed" : result == 1 ? "asked to stop" : "error", frames);
   return result;

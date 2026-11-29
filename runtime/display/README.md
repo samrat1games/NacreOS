@@ -17,7 +17,7 @@ make test          # host tests: the socket protocol, the fit, the damage rectan
                    # and the choice of the panel's native mode (tests/TestModes.java, on the host's JVM)
 ```
 
-Needs NDK 28.2, a JDK (`javac`) and `d8` from the Android SDK's build-tools (`ANDROID_SDK_ROOT`, `ANDROID_HOME`,
+Needs NDK 27.0.12077973 (the version this tree stages with), a JDK (`javac`) and `d8` from the Android SDK's build-tools (`ANDROID_SDK_ROOT`, `ANDROID_HOME`,
 or the SDK the NDK is in). No `android.jar`: the Java source reaches the framework by reflection only.
 `liboneios-display.so` links `-landroid -lnativewindow -lm` (the dataspace calls are libnativewindow's) with `../host.mk`'s `ANDROID_SO_LDFLAGS` (`-Wl,-z,defs`: a symbol that none of them has fails the link), and `runtime/build.sh` checks its NEEDED libraries and undefined symbols against the NDK's API 30 stubs (`runtime/package/elf-check.sh`; `docs/building.md` section 4).
 
@@ -75,28 +75,32 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   rate (`setFrameRate`, 120 Hz on this panel), which is the rate the guest's vsync tick runs at.
   Whether One UI's resolution setting is a panel mode or only a logical size on this phone is not known; the
   helper's `panel modes: active ..., native ...` line of the first run says.
-- **Frames.** One copy per frame, of the damaged rectangle only: the window copies back what the last buffer had
-  and hands out the rectangle to draw. The layer's buffers are in the guest frame's own layout, so the copy is a
-  `memcpy`: an 8-bit frame (hello format 1) goes into `BGRA_8888` buffers (format 5; the layer is marked opaque), a
-  half-float frame (format 2, xnuhost's `display-format=rgba16f`) into `RGBA_FP16` buffers (format 22). If the phone
-  gives no `BGRA_8888` buffer the helper falls back to `R,G,B,X` and swaps while it copies; with no `RGBA_FP16` one
-  it falls back to `BGRA_8888` and encodes the half floats to sRGB, clamped (what is outside sRGB is lost). With
-  direct frames (the default; `--no-direct` asks xnuhost for the old way) the helper says so in its `panel` report,
-  xnuhost hands it guest RAM and a table of frame descriptions (`XHDM`), and a `frame` message (`XHDS`) makes the
-  helper copy that frame's rows straight from the guest's pages (the compositor's surface, scattered over RAM; the
-  table has its segments) into the buffer, then post it and answer `done` (`XHDA`), which is when xnuhost answers the
-  guest's flush. xnuhost copies nothing then, so a frame costs one copy on the host instead of two. The memfd stays
-  for what xnuhost still draws itself (the boot console, 2D resources) and for the first four buffers. A frame that
+- **Frames.** The memfd is the frame (the default): xnuhost copies the guest's flushed rectangles into its shared
+  memfd, and the helper hashes that frame in four-tile rows (`xhd_frame_damage`) against what the last posted buffer
+  showed. Only changed tiles are copied; a frame whose tiles are all unchanged is not locked or posted at all, so
+  surfaceflinger has nothing to compose. A frame's first four buffers, and every buffer the window has not handed
+  out before, are filled whole: the window's other buffers may still hold an older frame, so a small damage rectangle
+  alone would leave stale tiles. The layer's buffers are in the guest frame's own layout, so the copy is a `memcpy`:
+  an 8-bit frame (hello format 1) goes into `BGRA_8888` buffers (format 5; the layer is not marked opaque because of
+  the RenderEngine crash below, and the copy writes 255 into X, so it still looks opaque), a half-float frame (format
+  2, xnuhost's `display-format=rgba16f`) into `RGBA_FP16` buffers (format 22). If the phone gives no `BGRA_8888` buffer
+  the helper falls back to `R,G,B,X` and swaps while it copies; with no `RGBA_FP16` one it falls back to `BGRA_8888`
+  and encodes the half floats to sRGB, clamped (what is outside sRGB is lost).
+
+  **Direct frames are opt-in (`--direct`) and were the source of the 2026-11-29 artefacts on the Tab S8+**: this
+  device's compositor surface is scattered over guest RAM and the direct copy could show wrong or stale tiles. With
+  `--direct` the helper says so in its `panel` report, xnuhost hands it guest RAM and a table of frame descriptions
+  (`XHDM`), and a `frame` message (`XHDS`) makes the helper copy that frame's rows straight from the guest's pages
+  into the buffer, post it and answer `done` (`XHDA`). It then hashes the direct frame's tiles too. A frame that
   cannot be copied (a slot reused, a segment outside RAM, a half-float buffer) is answered with the failure flag and
-  xnuhost copies the frames itself from then on. Only the changed tiles are copied and posted (the guest flushes its
-  whole surface every frame, so the helper hashes tiles of the frame against what the layer shows; an unchanged frame
-  is answered at once and nothing is posted). Protocol: `docs/booter.md` 2.8. Every 10 s the log has `10 s: N frames
-  (M from guest RAM), F/s; buffer wait mean ... ms; copy mean ... ms, max ... ms; this process P% of a core`, and
-  once `frames come straight from guest RAM now`. Pacing is the buffer queue's: the next buffer is handed out when
-  surfaceflinger has taken the last, so the loop runs at the panel's vsync and every flush that came meanwhile is
-  one post.
+  xnuhost copies the frames itself from then on. The memfd stays for what xnuhost draws itself (the boot console, 2D
+  resources) and as the fallback. Protocol: `docs/booter.md` 2.8. Every 10 s the log has `10 s: N frames from
+  xnuhost, U unchanged (nothing posted), P posted (M from guest RAM, R% of the rows copied); hash mean ... ms; buffer
+  wait mean ... ms; copy mean ... ms, max ... ms; this process C% of a core`, and once `frames come straight from
+  guest RAM now` when `--direct` took over. Pacing is the buffer queue's: the next buffer is handed out when
+  surfaceflinger has taken the last, and every flush that came meanwhile becomes one post.
 - **The first post waits for `session/ready` (since 2026-11-15).** Before ready, xnuhost copies blob frames into
-  its own display buffer so the readiness test can inspect their contents; direct helper copies resume after ready.
+  its own display buffer so the readiness test can inspect their contents; the helper's own frame copies resume after ready.
   With `--session DIR` the helper posts nothing
   until `DIR/ready` exists (`xhd_hold_first`): xnuhost makes it at the guest's first frame of its own that is not
   all black, or `ready-content-wait` seconds (120) after its first black one (`docs/booter.md` 2.8, "the ready
@@ -127,17 +131,22 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   average ..., min ...` (read only), `buffers tagged srgb (dataspace 0x8810000)`, and in `first frame posted` the
   buffer's format and dataspace and the guest frame's pixels.
 - **Leaving.** On SIGTERM, SIGINT or SIGHUP, and when the socket closes (xnuhost ended, or a newer helper
-  connected), it removes its layers and exits 0. Killed with SIGKILL, surfaceflinger drops a dead client's layers.
+  connected), it releases each `Surface` and destroys its `BLASTBufferQueue` **before** it removes the layer, then
+  exits 0. The order matters: removing a layer first can leave a queued buffer transaction whose layer is already
+  gone, and Android 16's SurfaceFlinger aborts in `transactionReadyBufferCheck` on the null layer (below). Killed
+  with SIGKILL, surfaceflinger drops a dead client's layers.
 
 ```
 oneios-display (--session DIR | --socket PATH) [--takeover] [--wait SECONDS] [--logical WxH]
-               [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection] [--no-direct]
+               [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection] [--direct]
 ```
 
 `--format` chooses among the 8-bit layouts only; a half-float frame always gets `RGBA_FP16` buffers first.
 
 Exit codes: 0 the session ended or it was asked to stop, 2 usage or a missing file, 3 no socket or no usable
-hello, 4 the layer's buffers failed, 5 an exception (the framework's classes changed; the trace is on stderr).
+hello, 4 the layer's buffers failed, 5 an exception (the framework's classes changed; the trace is on stderr),
+6 the compositor went away (a SurfaceFlinger restart) and the frame could not be posted; the helper stops instead of
+sending the new compositor a buffer for a layer it does not know.
 
 It grabs no input device, uses no realtime thread, writes nothing under `/sys/power`, and changes nothing that
 outlives surfaceflinger.
@@ -226,8 +235,7 @@ extended sRGB: components below 0 and above 1), white at 1.0, white at 2.0. What
 
 ## Not done
 
-- The dataspaces, `RGBA_FP16` buffers and the half-float path (2026-11-13) are host-tested only (`make test`: 110 +
-  10 checks): whether this phone's surfaceflinger takes an `RGBA_FP16` BLAST layer, and how One UI's screen modes
+- The dataspaces, `RGBA_FP16` buffers and the half-float path (2026-11-13) are host-tested only (`make test`): whether this phone's surfaceflinger takes an `RGBA_FP16` BLAST layer, and how One UI's screen modes
   show `SRGB` and `SCRGB_LINEAR` layers, is the wide-colour test above. No HDR headroom is asked for.
 - Not every framework call has been seen working on Android 17 (the native-mode request and the projection, `--takeover`, have no log of a run here): the hidden methods used are all
   in `java/OneiOSDisplay.java`, and each has a fallback or a logged failure.
@@ -300,3 +308,32 @@ frame, the boot screen ends, and the panel is black as before. On the phone, rea
 frame of its own: all black ...` (where the old rule was ready) and `guest ready: first frame with content, T s and N
 frames after the guest's first (black) frame`; in `control/bootui.log` the feeder's `the boot screen ends` line at
 the same time, and on the glass the boot screen until the Apple logo.
+## Two SurfaceFlinger crashes in one session (2026-11-28)
+
+The Tab S8+ (SM-X806B, Android 16) showed a black panel in the iOS 27 guest after the boot screen ended. Two
+SurfaceFlinger faults were in the session, and both are fixed here:
+
+- **The Skia RenderEngine abort.** `F RenderEngine: Unable to generate SkImage. isTextureValid:1
+  dataspace:142671872`, then `F libc: Fatal signal 6 (SIGABRT)` in RenderEngine. The helper marked its
+  `RGBA_8888` layer opaque; Android 16's RenderEngine converts such a layer to `RGB_888x`, cannot wrap its
+  `GL_RGBA8` texture as a SkImage, and aborts. The layer is now **not opaque** (`setOpaque(false)`); the copy
+  still writes 255 into X, so it looks opaque. A 20 s `displayctl test --size 1752x2800` posted 1639 frames with
+  no RenderEngine abort (the boot screen's layer is a separate renderer and keeps its own settings).
+- **The null layer in `transactionReadyBufferCheck`.** After the boot screen ended, SurfaceFlinger (pid 16018)
+  died with `SIGSEGV` at fault address `0x2654`, backtrace
+  `SurfaceFlinger::transactionReadyBufferCheck(...)+392` → `TransactionHandler::flushTransactions()+424`
+  (`/data/tombstones/tombstone_31`, 21:28:43). The renderer had removed its `SurfaceControl` layer **before**
+  releasing its `Surface` and destroying its `BLASTBufferQueue`; a queued buffer transaction for the removed layer
+  was flushed, `getLayerFromId` returned null, and `layer->barrierProducerId` dereferenced it. SurfaceFlinger
+  restarted, but the display helper still held the old layer and posted to it; each new SurfaceFlinger received a
+  buffer transaction for a layer it did not know and crashed again (pid 16484 at 21:29:07). Both renderers now
+  release the `Surface` and destroy the `BLASTBufferQueue` **before** the remove transaction
+  (`OneOSBootStatus.java`, this helper's `finally`), and the helper stops with exit code 6 when
+  `ANativeWindow_unlockAndPost` fails, instead of posting into a compositor that is gone. The test with the
+  rebuilt boot renderer (layer up, four seconds of frames, `stop`) removed its layer with SurfaceFlinger pid 26550
+  still alive; a full switch with the rebuilt APK is the phone test for this.
+
+The boot renderer is an app asset (`app/switcher/assets/OneOSBootStatus.dex`, rebuilt by
+`app/scripts/build-boot-status.sh`), so the fix reaches the phone only with a new APK: the app re-stages its own
+copy before every switch, and overwriting the staged dex is undone.
+

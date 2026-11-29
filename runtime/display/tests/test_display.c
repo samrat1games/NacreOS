@@ -515,6 +515,33 @@ static int as_helper(const char *socket_path)
   return 7;
 }
 
+// The memfd path's damage: a changed tile, and the unchanged frame that posts nothing.
+static void test_frame_damage(void)
+{
+  enum { W = 64, H = 48 };
+  uint8_t *p = calloc((size_t)W * H * 4, 1);
+  CHECK(p != NULL);
+  struct xhd_frame f = { W, H, W * 4, XHD_FORMAT_BGRX, -1, p, (size_t)W * H * 4 };
+  struct xhd_damage d;
+  CHECK(xhd_damage_init(&d, W, H) == 0);
+  struct xhd_rect r;
+  CHECK(xhd_frame_damage(&f, &d, &r) == 0 && r.x == 0 && r.y == 0 && r.w == W && r.h == H);
+  xhd_damage_commit(&d);
+  CHECK(xhd_frame_damage(&f, &d, &r) == 0 && r.w == 0);
+  p[((size_t)10 * W + 10) * 4] = 7;
+  CHECK(xhd_frame_damage(&f, &d, &r) == 0 && r.w && r.x <= 10 && r.x + r.w > 10 && r.y <= 10 && r.y + r.h > 10);
+  xhd_damage_commit(&d);
+  p[((size_t)44 * W + 60) * 4] = 9;
+  CHECK(xhd_frame_damage(&f, &d, &r) == 0 && r.w && r.x <= 60 && r.x + r.w > 60 && r.y <= 44 && r.y + r.h > 44);
+  xhd_damage_commit(&d);
+  CHECK(xhd_frame_damage(&f, &d, &r) == 0 && r.w == 0);
+  p[0] = 1;
+  f.format = XHD_FORMAT_RGBA16F;
+  CHECK(xhd_frame_damage(&f, &d, &r) == -ENOTSUP);
+  xhd_damage_free(&d);
+  free(p);
+}
+
 int main(int argc, char **argv)
 {
   if (argc > 2 && !strcmp(argv[1], "--socket")) return as_helper(argv[2]);
@@ -529,6 +556,7 @@ int main(int argc, char **argv)
   test_copy_formats();
   test_panel_report();
   test_direct();
+  test_frame_damage();
   test_hold_first(dir);
   test_protocol(dir);
   if (argc > 1) test_displayctl(argv[1], dir);
