@@ -98,6 +98,10 @@ typedef struct {
                             // render-server frame at the top, as before 2026-11-15), "governor" (never asked); docs/gpu.md 2.2b
   int   gpu_priority;       // gpu-priority=0: KGSL queue priorities as the guest asks, not by the owner's class (-1 unset: 1)
   unsigned width, height;   // guest framebuffer; 0 = the panel's native (largest) mode, 1440x3120 where it cannot be read
+  unsigned display_pixels;  // display-pixels=: the most pixels a software-rendered guest may draw (0: no cap); the frame is
+                            // scaled down to fit and the helper scales it up, since CoreAnimation on the CPU is what lags
+  bool  software_render;    // set after the GPU opens: no 3D renderer or no Metal plug-in in the image, so iOS composites on
+                            // the CPU and display_pixels applies
   unsigned hz;              // the guest display's refresh rate; 0 = the panel's highest at that mode, 120 where unknown
   // panel-fallback=WxH[@HZ]: the mode assumed where the panel cannot be read (no helper report, no DRM panel; a bench run)
   // instead of XH_PANEL_*, for a phone whose panel is not the S24 Ultra's (the Galaxy S25 and A56: 1080x2340@120). 0: unset.
@@ -242,6 +246,9 @@ bool xh_panel_report(const void *message, size_t length, xh_panel_mode *panel);
 // The guest's mode: width, height and hz where configured (command line, then the image set's xnuhost.conf), else
 // the mode of the panel (NULL: not known), else xh_panel_fallback.
 xh_panel_mode xh_display_mode(const xh_config *c, const xh_panel_mode *panel);
+// Whether the image's boot contract names a Metal plug-in (overlay/userland/boot-contract.json): with none, backboardd
+// composites on the CPU, and display_pixels caps the frame (xh_display_mode).
+bool xh_image_has_metal(const char *image);
 // The mode assumed where the panel cannot be read: panel-fallback= where set, else 1440x3120 at 120 Hz.
 xh_panel_mode xh_panel_fallback(const xh_config *c);
 // Adds the display driver's two switches to the kernel's command line unless it already has them:

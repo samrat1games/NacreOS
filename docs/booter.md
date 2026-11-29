@@ -1192,6 +1192,13 @@ The `blk.c` flush counts and times count every `fdatasync`, whichever side (vCPU
   message the other way, straight after it connects: `panel {"XHDP", width, height, hz, flags}`. The helper that
   owns the layer and copies from the memfd is `runtime/display` (`bin/oneios-display`, started by the fork's
   switch on One UI's side; its README has the phone test).
+- **Software rendering's pixel budget: the lag fix when there is no Metal.** iOS composites in CoreAnimation on the CPU
+  unless the host has a 3D renderer *and* the image's `overlay/userland/boot-contract.json` names a Metal plug-in
+  (`"metal"`). `xnuhost` then caps the guest's frame at `display-pixels` (2.2M by default; on the Tab S8+'s 2800x1752
+  that is 1848x1156) and the helper's layer scales it to the panel, which is SurfaceFlinger's GPU pass: CoreAnimation's
+  cost is the pixels it draws, not the ones the compositor scales. An explicit `--width W --height H` is never capped;
+  `display-pixels=0` turns the cap off. The log says `display: the guest composites on the CPU (...)`. With the 3D
+  renderer and the plug-in both there, the frame stays the panel's native size.
 - **Direct frames: one copy a frame on the host, not two (opt-in, `--direct`).** The guest's display driver scans
   out the compositor's own surface (`SET_SCANOUT_BLOB` of a guest blob, then a whole-frame `RESOURCE_FLUSH`; its swap
   statistics count these as `copy`, but the guest copies nothing). Before, xnuhost copied that surface into the memfd

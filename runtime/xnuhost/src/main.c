@@ -641,7 +641,13 @@ static int boot(void)
     if (!gpu3d && !strcmp(config.gpu, "3d")) { LOGE("gpu: no 3D: %s", why); return -1; }
     if (!gpu3d) LOGI("gpu: 2D only: %s", why);
   }
-  if (!input || !xh_virtio_gpu_create_3d(XL_BOARD_VIRTIO + ndev * XL_BOARD_VIRTIO_SIZE, XL_BOARD_VIRTIO_SPI + ndev, fb_width, fb_height, gpu3d)) return -1;
+  // iOS composites on the CPU unless both the host's 3D renderer and the image's Metal plug-in are there; then the
+  // guest's frame is capped at display-pixels and SurfaceFlinger scales it up (docs/booter.md 2.8, docs/gpu.md).
+  config.software_render = !gpu3d || !xh_image_has_metal(config.image);
+  if (config.software_render)
+    LOGI("display: the guest composites on the CPU (%s): its frame is capped at %u pixels (display-pixels=0 turns that off)",
+         gpu3d ? "no Metal plug-in in the image" : "no 3D renderer on this phone", config.display_pixels);
+  if (!input || xh_virtio_gpu_create_3d(XL_BOARD_VIRTIO + ndev * XL_BOARD_VIRTIO_SIZE, XL_BOARD_VIRTIO_SPI + ndev, fb_width, fb_height, gpu3d)) return -1;
   kinds[ndev++] = XL_DEV_GPU;
   // The hardware backend of each bridge (hw-backend, bridges/hw_backend.h): set before any of them opens.
   br_hw_configure(&config.hw);

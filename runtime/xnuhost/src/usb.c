@@ -15,6 +15,8 @@
 
 #if defined(__ANDROID__)
 #include <sys/system_properties.h>
+// Bionic exports it (LIBC) but the NDK's header leaves it out; the declaration only names the symbol.
+extern uint32_t __system_property_serial(const prop_info *pi);
 #endif
 
 static const char *const prop_names[XH_USB_PROPS] = { "sys.usb.state", "sys.usb.config", "sys.usb.controller" };

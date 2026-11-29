@@ -31,6 +31,7 @@ void xh_config_defaults(xh_config *c)
   strcpy(c->display, "shm");
   // gpu: "" until xh_config_finish (the command line, the image set, the host device's default, else auto)
   c->input = true;
+  c->display_pixels = 2200000;           // a software-rendered guest: about 67% of a 2800x1752 panel's pixels
   c->display_direct = -1;
   c->touch_exclusive = false;  // bench-only touchscreen grab; never on in takeover
   c->touch_sleep = true;
@@ -163,6 +164,7 @@ int xh_config_set(xh_config *c, const char *key, const char *value)
     c->text_fixups_length += (unsigned)n + 1;
   }
   else if (!strcmp(key, "input")) return flag(value, &c->input);
+  else if (!strcmp(key, "display-pixels")) { long v = strtol(value, NULL, 10); if (v < 0 || v > 40000000) return -1; c->display_pixels = (unsigned)v; }
   else if (!strcmp(key, "display-direct")) { bool on; if (flag(value, &on)) return -1; c->display_direct = on; }
   else if (!strcmp(key, "touch-exclusive")) return flag(value, &c->touch_exclusive);
   else if (!strcmp(key, "input-script")) return copy(c->input_script, sizeof c->input_script, value);
@@ -270,7 +272,7 @@ static void usage(void)
   fputs("usage: xnuhost --image DIR [--kernel FILE] [--data DIR] [--session DIR] [--runtime DIR]\n"
         "               [--session-abi 1] [--mode takeover|bench] [--cpus N] [--ram SIZE|auto]\n"
         "               [--boot-args TEXT] [--display shm|drm|none] [--gpu auto|3d|2d] [--width W --height H]\n"
-        "               [--hz N] [--scale 2|3] [--display-format bgrx|rgba16f]\n"
+        "               [--hz N] [--scale 2|3] [--display-format bgrx|rgba16f] [--display-pixels N]\n"
         "               [--hw-backend samsung|treble] [--hw-backend-BRIDGE samsung|treble] [--hw-backend-fallback 0|1]\n"
         "               [--set haptics-native-impacts=0|1] (1: needs hw-backend-haptics=treble, hw-backend-fallback=0)\n"
         "               [--host-device auto|none|NAME] [--host-props FILE] [--host-root DIR]\n"
@@ -719,12 +721,37 @@ xh_panel_mode xh_panel_fallback(const xh_config *c)
   return mode;
 }
 
+bool xh_image_has_metal(const char *image)
+{
+  if (!image || !*image) return false;
+  char path[700];
+  if (snprintf(path, sizeof path, "%s/overlay/userland/boot-contract.json", image) >= (int)sizeof path) return false;
+  FILE *f = fopen(path, "rb");
+  if (!f) return false;
+  char buf[65536];
+  size_t n = fread(buf, 1, sizeof buf - 1, f);
+  fclose(f);
+  buf[n] = 0;
+  return strstr(buf, "\"metal\"") != NULL;
+}
+
 xh_panel_mode xh_display_mode(const xh_config *c, const xh_panel_mode *panel)
 {
   xh_panel_mode mode = xh_panel_fallback(c);
   if (panel && panel->width && panel->height) { mode = *panel; if (mode.hz < 24 || mode.hz > 240) mode.hz = xh_panel_fallback(c).hz; }
   if (c->width) mode.width = c->width;
   if (c->height) mode.height = c->height;
+  // A software-rendered guest: keep the frame inside display_pixels, and let the helper's layer scale it up (the GPU of
+  // SurfaceFlinger does that part). An explicit --width/--height is the caller's, never scaled.
+  if (c->software_render && !c->width && !c->height && c->display_pixels) {
+    uint64_t area = (uint64_t)mode.width * mode.height, budget = c->display_pixels;
+    if (area > budget) {
+      unsigned pct = 100;
+      while (pct > 10 && (uint64_t)(mode.width * pct / 100) * (mode.height * pct / 100) > budget) pct--;
+      unsigned w = (mode.width * pct / 100) & ~7u, h = (mode.height * pct / 100) & ~7u;
+      if (w >= 320 && h >= 320) { mode.width = w; mode.height = h; }
+    }
+  }
   if (c->hz) mode.hz = c->hz;
   return mode;
 }

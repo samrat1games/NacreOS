@@ -43,6 +43,7 @@ Long jobs run in tmux via `scripts/bg.sh NAME COMMAND...`; check them with `scri
 |---|---|---|
 | SpringBoard died once on unlock (missing process identity assertion) | Historical, not reproduced since | git history, agents board |
 | Typing overheats the phone (Preferences 100%+, the main bug) | Prime suspect hapticd XPC timeouts; preset fix merged (hosted 0078), phone proof pending; `thermal:` + `oneios-cpu-sys:` lines added for diagnosis | [docs/hardware.md](docs/hardware.md) §5 |
+| iOS composites on the CPU when the image has no Metal plug-in (Tab S8+ before the GPU path): the screen lags | Fixed: xnuhost caps a software-rendered guest at `display-pixels` (2.2M, about 1848x1156 on the Tab S8+) and the helper scales the frame up; the GPU path keeps the panel's pixels (`display-pixels=0` turns the cap off) | [docs/booter.md](docs/booter.md) §2.8 |
 | Wi-Fi scan slow; enable waits on configd (~3 min) | Scan reuse 20→5/min works; result/join latency still slow on phone (cause open); enable fix merged (`oneios-wifi-up`), phone proof pending | [docs/hardware.md](docs/hardware.md) |
 | Audio: MMAP start gap, lateness metric | Landed on PC, phone proof pending | [docs/hardware.md](docs/hardware.md) |
 | HEVC encode: no real frame encoded yet | Guest side staged, stand-in tested | PR #59 |
