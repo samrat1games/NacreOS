@@ -751,7 +751,10 @@ runtime with xnuhost is staged, this is where every switch ends.**
    (`oneios_session`) keeps the phone awake without One UI's power manager. **One UI is not stopped unless all
    of them run and the wakelock is held**; if not, the switch ends there.
 3. The boot screen starts (below), then One UI's zygote and zygote_secondary are stopped, so system_server and
-   every app end; a loop keeps them stopped. surfaceflinger, the vendor composer, audioserver, netd, vold, keystore2 and the radio keep running.
+   every app end; a loop keeps them stopped. A stopped zygote does not end its children, so the switch kills the
+   `u:r:untrusted_app` and `u:r:isolated_app` processes itself (an 8 GiB tablet kept 2-3 GiB of them), then
+   `swapoff`s the host's swap (zram held 1.4 GiB of One UI's pages in RAM and swapped the guest's) and records the
+   devices in `control/base/swap`. surfaceflinger, the vendor composer, audioserver, netd, vold, keystore2 and the radio keep running.
    Once system_server is gone the switch marks `control/clocks.set`, releases `cpufreq_limit` (`-1`, first), and
    writes the hardware's range into the other nodes (`cpuinfo_min_freq`, `cpuinfo_max_freq`, the top of `gpu_freq_table` and `gpu_available_frequencies`),
    one line each in `switch.log`: `clocks: NODE OLD -> NEW (reads N)`. The kernel's thermal zones, trips and
@@ -795,8 +798,10 @@ runtime with xnuhost is staged, this is where every switch ends.**
    it** (restarted by name if it outlived the composer, started if it had died), and the boot animation starts.
    Then audioserver and the rest of zygote's restart list (cameraserver, media, wificond, and perfmond and
    media.tuner if they ran). Each must come back and register.
-4. **One UI's framework.** `vdc volume abort_fuse`, a fresh zygote_next, `ctl.restart netd` (whose own restart
-   list starts zygote; `ctl.start zygote` otherwise). First the USB gadget and adbd go back to One UI's where they differ (`usb:` lines; "USB and adb during a session").
+4. **One UI's framework.** First the host's swap comes back (`swapon` for each device in `control/base/swap`, a
+   device an interrupted `swapoff` left on is skipped, and the list keeps what did not come back for the next
+   return), so zygote's first allocations have it. Then `vdc volume abort_fuse`, a fresh zygote_next,
+   `ctl.restart netd` (whose own restart list starts zygote; `ctl.start zygote` otherwise). First the USB gadget and adbd go back to One UI's where they differ (`usb:` lines; "USB and adb during a session").
 5. **Gate C.** system_server keeps its pid until user 0 is unlocked and 20 s more, within 180 s.
 
 **Every step has a time limit of its own** (0.4.81), kept by the return's guard, a process of its own: 90 s to

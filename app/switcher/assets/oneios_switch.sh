@@ -1305,6 +1305,35 @@ n=0
 while [ $n -lt 50 ] && pidof system_server >/dev/null 2>&1; do sleep 0.2; n=$((n + 1)); done
 kill -9 $(pidof system_server) 2>/dev/null
 kill -9 $(pidof zygote64) $(pidof zygote) 2>/dev/null
+# One UI's apps are zygote's children: zygote's end does not end them, and an
+# 8 GiB tablet keeps 2-3 GiB of them (the rest of the guest's RAM). They are
+# not in the session's cgroup, so the return does not end them either: kill
+# the untrusted ones here, after the app that started the switch cannot be
+# needed any more. system apps stay: they are small and the display needs them.
+for d in /proc/[0-9]*; do
+    case "$(cat "$d/attr/current" 2>/dev/null)" in
+        u:r:untrusted_app*|u:r:isolated_app*) kill -9 "${d#/proc/}" 2>/dev/null ;;
+    esac
+done
+sleep 1
+# The host's swap (zram on this phone) holds One UI's pages in RAM: 1.4 GiB
+# at the switch, and with the guest's RAM locked the kernel then swapped the
+# guest's own frame pages through it (a 10 MiB frame copy took 10-40 s at
+# 7-8 GiB used of 7.3 GiB). The apps that own those pages are dead and cannot
+# fault them back in: swap off for the session and back on in the return.
+SWAPS=$(awk 'NR > 1 { print $1 }' /proc/swaps 2>/dev/null)
+if [ -n "$SWAPS" ]; then
+    # A device an earlier return could not bring back is off and no longer in
+    # /proc/swaps: keep its name so this return tries it again.
+    { cat "$CTL/base/swap" 2>/dev/null; printf '%s\n' $SWAPS; } | sort -u > "$CTL/base/swap.new" && mv "$CTL/base/swap.new" "$CTL/base/swap"
+    # It faults pages in as it goes: bound it so a host that cannot take them
+    # back says so and the session goes on with the swap it has.
+    if timeout 30 swapoff -a 2>>"$CTL/swap.log"; then
+        echo "swap: off for the session ($(printf '%s ' $SWAPS))"
+    else
+        echo "swap: swapoff failed or timed out (see $CTL/swap.log): One UI's pages stay in zram"
+    fi
+fi
 rmdir "$CTL/stop.lock" 2>/dev/null
 # system_server is gone, so nothing of One UI writes the clock caps any more.
 clocks_tops

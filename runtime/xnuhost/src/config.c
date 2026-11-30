@@ -591,6 +591,16 @@ int xh_config_finish(xh_config *c)
       c->ram_auto_available = available;
     }
   }
+  // A size given by hand above what fits locked is not a locked RAM: main.c leaves it unlocked and not prefaulted
+  // ("more than fits beside the session's needs"), and the host then swaps it: frame copies of 10 MiB took 10-40 s on
+  // the 8 GiB tablet. The fit is the most the host can hold beside the session, so a locked RAM gets that, and says so.
+  if (c->ram_lock && c->ram_fit_on && c->ram_lock_fit && c->ram_bytes > c->ram_lock_fit) {
+    uint64_t asked = c->ram_bytes;
+    c->ram_bytes = c->ram_lock_fit;
+    fprintf(stderr, "xnuhost: ram=%llu MiB is more than fits locked (%llu MiB beside the session's needs): the guest gets %llu MiB, "
+            "not unlocked and swapped; lower ram-session-reserve, or free the host, to give it more\n",
+            (unsigned long long)(asked >> 20), (unsigned long long)(c->ram_fit >> 20), (unsigned long long)(c->ram_bytes >> 20));
+  }
   if (c->ram_bytes & 0x1fffff || c->ram_bytes < (256ull << 20) || c->ram_bytes > XH_RAM_MAX) {
     fprintf(stderr, "xnuhost: --ram must be a multiple of 2 MiB, at least 256 MiB, at most %llu GiB\n", XH_RAM_MAX >> 30);
     return -1;

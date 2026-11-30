@@ -169,8 +169,13 @@ is gone, writes the hardware's range; the return writes One UI's values back bef
 `CONFIG_TRANSPARENT_HUGEPAGE=y` and `..._MADVISE=y`), and write the saved value back at the return before zygote.
 With `advise` only mappings that ask (`MADV_HUGEPAGE`: xnuhost's window of the RAM memfd) get 2 MiB shmem pages, so
 One UI's own shmem is not changed. xnuhost writes nothing there: it reads the file at start and logs `memory: 2 MiB
-host pages: yes, ...` or `no (shmem_enabled never: ...)` (`docs/booter.md` 2.2, "2 MiB pages"). Gone: zygote, zygote_secondary, system_server and every app. So no InputDispatcher: read
-`/dev/input/event*` yourself. Do not `EVIOCGRAB` the volume-key device (see 6), or handle the chord yourself.
+host pages: yes, ...` or `no (shmem_enabled never: ...)` (`docs/booter.md` 2.2, "2 MiB pages"). Gone: zygote, zygote_secondary, system_server and every app (the switch kills the `u:r:untrusted_app` and
+`u:r:isolated_app` processes itself: a stopped zygote does not end its children, and an 8 GiB tablet kept 2-3 GiB
+of them beside the guest). **The host's swap is off for the session**: after those are gone the switch `swapoff`s
+the devices in `/proc/swaps` (zram held 1.4 GiB of One UI's pages in RAM on the tablet), records them in
+`control/base/swap`, and the return `swapon`s them before zygote. A guest RAM that is `mlock`ed but whose host
+still swaps through zram was the 10-40 s frame copy on the 8 GiB SM-X806B (2026-11-30, `docs/booter.md` 2.2).
+So no InputDispatcher: read `/dev/input/event*` yourself. Do not `EVIOCGRAB` the volume-key device (see 6), or handle the chord yourself.
 
 **The display helper and the boot screen (rule, 2026-11-14).** The switch starts `bin/oneios-display` with a fresh
 `control/display.log` (the last session's moved to `display.log.1`, OneOS `fix-bootui-handoff`) and its pid in

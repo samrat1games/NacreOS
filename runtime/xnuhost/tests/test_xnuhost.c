@@ -2045,6 +2045,11 @@ static void test_config(const char *dir)
   CHECK(xh_config_args(&c, 5, ram1) == 0 && xh_config_finish(&c) == 0 && c.ram_bytes == 5632 * M && c.ram_lock_expected &&
         c.ram_session_reserve == (int64_t)XH_RAM_SESSION_RESERVE_LOCKED && c.ram_fit / M == 5688 && c.ram_giveback == 0 && c.ram_lock == 1);
   CHECK(c.ram_lock_fit == 5632 * M && c.ram_huge == 1);                         // the locked size that fits; 2 MiB pages asked
+  // A hand-set size above the fit is clamped: left as it was, main.c would leave it unlocked and swap it (the 8 GiB
+  // tablet's 10-40 s frame copies). ram-fit=0 is the way to ask for a bigger, unlocked RAM.
+  CHECK(xh_config_set(&c, "ram", "8G") == 0 && xh_config_finish(&c) == 0 && c.ram_bytes == 5632 * M);
+  CHECK(xh_config_set(&c, "ram-fit", "0") == 0 && xh_config_set(&c, "ram", "8G") == 0 && xh_config_finish(&c) == 0 && c.ram_bytes == 8 * G);
+  CHECK(xh_config_set(&c, "ram-fit", "1") == 0 && xh_config_set(&c, "ram", "auto") == 0 && xh_config_finish(&c) == 0 && c.ram_bytes == 5632 * M);
   CHECK(xh_config_set(&c, "ram-huge", "0") == 0 && c.ram_huge == 0 && xh_config_set(&c, "ram-huge", "x") != 0);
   // The owner's boot of 2026-11-15 says the default explicitly: the same.
   char *ram1e[] = { "xnuhost", "--image", image, "--set", set_meminfo, "--set", "ram-giveback=0", "--set", "ram-prefault=1", "--set", "ram-lock=1" };

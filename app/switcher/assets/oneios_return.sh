@@ -732,6 +732,27 @@ for name in vold SurfaceFlinger media.audio_policy media.audio_flinger installd;
 done
 say "Gate B: display, audio and One UI's services up, SELinux $(getenforce 2>/dev/null)"
 
+# The swap the switch turned off (zram: One UI's pages in RAM, and with the
+# guest's RAM locked the kernel would otherwise swap the guest's frame pages
+# through it): back before zygote, so the framework's first allocations have
+# it. The switch writes the list (control/base/swap); a device that does not
+# come back stays in it, and the next return tries again.
+if [ -f "$CTL/base/swap" ]; then
+    for sw in $(cat "$CTL/base/swap" 2>/dev/null); do
+        # A swapoff that timed out may have left this one on.
+        if awk -v d="$sw" 'NR > 1 && $1 == d { on = 1 } END { exit !on }' /proc/swaps 2>/dev/null; then
+            say "swap: on ($sw)"
+            grep -v -x -F "$sw" "$CTL/base/swap" > "$CTL/base/swap.new" 2>/dev/null && mv "$CTL/base/swap.new" "$CTL/base/swap"
+        elif swapon "$sw" 2>>"$CTL/swap.log"; then
+            say "swap: on ($sw)"
+            grep -v -x -F "$sw" "$CTL/base/swap" > "$CTL/base/swap.new" 2>/dev/null && mv "$CTL/base/swap.new" "$CTL/base/swap"
+        else
+            say "swap: $sw did not come back (see $CTL/swap.log)"
+        fi
+    done
+    [ -s "$CTL/base/swap" ] || rm -f "$CTL/base/swap"
+fi
+
 step "[4/5] Starting One UI in place" 45
 # The USB gadget and adbd as One UI left them, before its UsbDeviceManager starts.
 usb_restore
