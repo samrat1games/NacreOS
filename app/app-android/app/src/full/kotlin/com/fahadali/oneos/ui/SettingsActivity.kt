@@ -19,6 +19,7 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.WindowCompat
 import com.fahadali.oneos.core.model.NarceUnlock
+import com.fahadali.oneos.core.model.OneiosChoices
 
 /**
  * The only settings NarceOS needs: language, theme, and the files a first launch asks for (SEP is
