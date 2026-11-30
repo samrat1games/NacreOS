@@ -137,7 +137,7 @@ internal object OneiosActions {
      * the free room it needs while it builds ([OneiosTool.MAKE_IMAGE_ROOM_BYTES]; the tool checks the exact room
      * itself before it downloads anything) and the room this phone has now. With [picker], the dialog offers the
      * picker for an image set the user already has. While the flow runs, its screen opens instead.
-     * The NarceOS restore needs an iPhone 11 IPSW first ([NarcePrefs]); SEP is optional, so only a
+     * The NarceOS restore needs an iPhone18,2 IPSW first ([NarcePrefs]); SEP is optional, so only a
      * missing or wrong IPSW opens the Выберете IPSW screen and stops the build.
      */
     fun makeImage(a: AppCompatActivity, picker: OneiosPicker? = null) {
@@ -152,7 +152,7 @@ internal object OneiosActions {
         if (!inputs.ready) {
             AlertDialog.Builder(a)
                 .setTitle("NarceOS needs an IPSW")
-                .setMessage("${inputs.problem()}\n\nSet the iPhone 11 IPSW on Выберете IPSW first. SEP is optional.")
+                .setMessage("${inputs.problem()}\n\nSet the iPhone18,2 IPSW on Выберете IPSW first. SEP is optional.")
                 .setPositiveButton("Выберете IPSW") { _, _ -> a.startActivity(NarceActivity.intent(a).putExtra(NarceActivity.SCREEN, "unlock")) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()

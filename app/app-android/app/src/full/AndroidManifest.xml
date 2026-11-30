@@ -49,7 +49,7 @@
             android:exported="false"
             android:label="Настройки"
             android:parentActivityName=".ui.LauncherActivity" />
-        <!-- NarceOS: the Material You restore-style home of iOS (iPhone 11, any .ipsw; Start iOS, Choose IPSW, optional SEP, Features, Root mode). -->
+        <!-- NarceOS: the Material You restore-style home of iOS (iPhone18,2, any .ipsw; Start iOS, Choose IPSW, optional SEP, Features, Root mode). -->
         <activity android:name=".ui.NarceActivity" android:exported="false" android:label="NarceOS"
             android:parentActivityName=".ui.SystemsActivity" />
         <!-- Dopamine-shaped home's switchboard and package shelf (0.5.54), no icons. -->

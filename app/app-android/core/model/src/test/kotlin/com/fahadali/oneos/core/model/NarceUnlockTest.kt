@@ -8,7 +8,7 @@ import org.junit.Test
 
 class NarceUnlockTest {
     private val good = NarceUnlock.Inputs(
-        ipswPath = "/sdcard/Download/iPhone12,1_18.7.2_22H124_Restore.ipsw",
+        ipswPath = "/sdcard/Download/iPhone18,2_18.7.2_22H124_Restore.ipsw",
         sepKey = "A1B2C3D4E5F6",
         sepPasswordPath = "/sdcard/Download/restore.sep",
     )
@@ -21,7 +21,7 @@ class NarceUnlockTest {
     }
 
     @Test fun theIpswIsTheOnlyRequiredPart() {
-        val onlyIpsw = NarceUnlock.Inputs(ipswPath = "/sdcard/Download/iPhone12,1.ipsw")
+        val onlyIpsw = NarceUnlock.Inputs(ipswPath = "/sdcard/Download/iPhone18,2.ipsw")
         assertTrue(onlyIpsw.ready)
         assertEquals("IPSW ready · SEP optional", onlyIpsw.summary())
         assertEquals(emptyList<NarceUnlock.Part>(), onlyIpsw.missing())
@@ -29,8 +29,8 @@ class NarceUnlockTest {
         val empty = NarceUnlock.Inputs()
         assertFalse(empty.ready)
         assertEquals(listOf(NarceUnlock.Part.IPSW), empty.missing())
-        assertEquals("Choose an iPhone 11 IPSW.", empty.summary())
-        assertEquals("Choose an iPhone 11 IPSW.", empty.problem())
+        assertEquals("Choose an iPhone18,2 IPSW.", empty.summary())
+        assertEquals("Choose an iPhone18,2 IPSW.", empty.problem())
     }
 
     @Test fun sepKeyAndFileAreIndependentAndOptional() {

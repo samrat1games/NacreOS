@@ -1,7 +1,7 @@
 package com.fahadali.oneos.core.model
 
 /**
- * What NarceOS's Restore screen asks for before it can start the iPhone 11 image: Apple's IPSW,
+ * What NarceOS's Restore screen asks for before it can start the iPhone18,2 image: Apple's IPSW,
  * and optionally a SEP key and a SEP password file. The IPSW is the only required file; SEP is
  * offered for owners who have one and can be left empty.
  *
@@ -19,9 +19,9 @@ object NarceUnlock {
     const val KEY_SEP_FILE_NAME = "sep_file_name"
     const val KEY_TEMP_ROOT = "temp_root"
 
-    /** The restore target: any iPhone 11 build, with any iOS version Apple signed for it. */
-    const val TARGET_NAME = "iPhone 11"
-    const val TARGET_IDENTIFIER = "iPhone12,1"
+    /** The restore target: any iPhone18,2 build, with any iOS version Apple signed for it. */
+    const val TARGET_NAME = "iPhone18,2"
+    const val TARGET_IDENTIFIER = "iPhone18,2"
 
     const val IPSW_SUFFIX = ".ipsw"
     const val SEP_SUFFIX = ".sep"
@@ -75,7 +75,7 @@ object NarceUnlock {
 
     /** The IPSW problem, in the order the screen shows the row. */
     fun ipswProblem(path: String?): String? = when {
-        path.isNullOrBlank() -> "Choose an iPhone 11 IPSW."
+        path.isNullOrBlank() -> "Choose an iPhone18,2 IPSW."
         !path.endsWith(IPSW_SUFFIX, ignoreCase = true) -> "The IPSW must be an .ipsw file."
         else -> null
     }

@@ -6,7 +6,7 @@ import com.fahadali.oneos.core.model.NarceManager
 import com.fahadali.oneos.core.model.NarceUnlock
 
 /**
- * The NarceOS preferences: the iPhone 11 IPSW and the optional SEP key and SEP password file,
+ * The NarceOS preferences: the iPhone18,2 IPSW and the optional SEP key and SEP password file,
  * plus the root mode. One place for the keys [NarceUnlock] names, so the Restore screen and Make
  * iOS image read the same values.
  */

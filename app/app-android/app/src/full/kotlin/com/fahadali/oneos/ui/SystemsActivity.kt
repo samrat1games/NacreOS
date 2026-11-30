@@ -445,7 +445,7 @@ class SystemsFragment : Fragment() {
         val maintenance = rememberedImage?.let { ImageMaintenance.message(ctx, it, check.result) }
         val pickedId = p?.let { FixActions.pickedImage(ctx, it)?.id }
         val settingUpId = prep.image?.id?.takeIf { prep.busy }
-        // NarceOS is iOS only: the Android systems are gone from the chooser, and the iPhone 11 entry
+        // NarceOS is iOS only: the Android systems are gone from the chooser, and the iPhone18,2 entry
         // is the one card. It is always shown, so the screen never divides by an empty list.
         val entries = listOf(
             CatalogEntry(com.fahadali.oneos.core.model.OneiosSystem.NAME, null, R.drawable.os_oneios, true, own = true),
@@ -576,7 +576,7 @@ class SystemsFragment : Fragment() {
                 notSetUp -> R.string.catalog_set_up
                 else -> R.string.oneios_open
             }
-            // NarceOS's home is the only entry: it has Выберете IPSW (iPhone 11 IPSW, optional SEP),
+            // NarceOS's home is the only entry: it has Выберете IPSW (iPhone18,2 IPSW, optional SEP),
             // Set up iOS 27 (the download/import screen) and Запустить iOS. A running copy keeps its screen.
             val open = View.OnClickListener {
                 startActivity(if (ios.copying) OneiosSetupActivity.intent(ctx) else NarceActivity.intent(ctx))

@@ -30,7 +30,7 @@ import com.fahadali.oneos.core.model.NarceUnlock
 import com.fahadali.oneos.core.model.OneiosChoices
 
 /**
- * NarceOS's Material You home for the iPhone 11 image: Выберете IPSW (the IPSW and the optional SEP
+ * NarceOS's Material You home for the iPhone18,2 image: Выберете IPSW (the IPSW and the optional SEP
  * key and password), Скачать IPA (Sileo, Filza, TrollStore Helper or NewTerm 3 and its package file),
  * Поменять/Удалить менеджер, then Запустить iOS. Features, This phone, Root mode and Diagnostics are
  * under Ещё. The Android systems are not offered here; the chooser is iOS only.
@@ -153,10 +153,10 @@ class NarceActivity : AppCompatActivity() {
     private fun home() {
         val inputs = NarcePrefs.inputs(prefs)
         val manager = NarcePrefs.manager(prefs)
-        header("NarceOS", "iPhone 11 · any iOS build · Material You")
+        header("NarceOS", "iPhone18,2 · any iOS build · Material You")
         card(
             row("↓", "Выберете IPSW",
-                NarcePrefs.ipswName(prefs)?.let { "iPhone 11 · $it" } ?: inputs.summary()) { open("unlock") },
+                NarcePrefs.ipswName(prefs)?.let { "iPhone18,2 · $it" } ?: inputs.summary()) { open("unlock") },
             row("⇩", "Скачать IPA",
                 NarceManager.summary(manager?.id, NarcePrefs.managerPath(prefs), NarcePrefs.managerName(prefs))) { chooseIpa() },
             row("◇", "Поменять/Удалить менеджер",
@@ -244,13 +244,13 @@ class NarceActivity : AppCompatActivity() {
 
     /** The IPSW (required) and the two optional SEP rows. The manager lives on its own screen. */
     private fun unlock() {
-        header("Выберете IPSW", "The iPhone 11 IPSW is required. SEP is optional: leave both SEP rows empty if you do not have them.")
+        header("Выберете IPSW", "The iPhone18,2 IPSW is required. SEP is optional: leave both SEP rows empty if you do not have them.")
         val inputs = NarcePrefs.inputs(prefs)
         val ipswName = NarcePrefs.ipswName(prefs)
         val sepName = NarcePrefs.sepFileName(prefs)
         card(
             row("↓", if (ipswName == null) "Выберете IPSW" else "IPSW: $ipswName",
-                "iPhone 11 (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS .ipsw") { pickIpsw.launch(arrayOf("*/*")) },
+                "iPhone18,2 (${NarceUnlock.TARGET_IDENTIFIER}) · any iOS .ipsw") { pickIpsw.launch(arrayOf("*/*")) },
             row("◇", NarceUnlock.maskedKey(inputs.sepKey)?.let { "SEP key: $it" } ?: "SEP key · optional",
                 "Only if your restore has one (at least ${NarceUnlock.MIN_KEY_LENGTH} characters)") { askSepKey() },
             row("▧", if (sepName == null) "SEP password file · optional" else "SEP password: $sepName",
@@ -305,7 +305,7 @@ class NarceActivity : AppCompatActivity() {
     }.getOrDefault("")
 
     private fun device() {
-        header("This phone", "iPhone 11 is the restore target. This Galaxy is the host that runs the image; the runtime tunes what it can from here.")
+        header("This phone", "iPhone18,2 is the restore target. This Galaxy is the host that runs the image; the runtime tunes what it can from here.")
         val soc = if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else android.os.Build.HARDWARE
         val touch = sh("grep -i -m1 -E 'Name=.*(touch|fts|sec)' /proc/bus/input/devices").substringAfter("Name=").trim('"', ' ')
         val wifi = sh("grep -m1 -E 'DRIVER|MODALIAS' /sys/class/net/wlan0/device/uevent 2>/dev/null")
@@ -368,7 +368,7 @@ class NarceActivity : AppCompatActivity() {
         if (problem != null) {
             AlertDialog.Builder(this)
                 .setTitle("NarceOS needs an IPSW")
-                .setMessage("$problem\n\nSet the iPhone 11 IPSW on Выберете IPSW first. SEP is optional.")
+                .setMessage("$problem\n\nSet the iPhone18,2 IPSW on Выберете IPSW first. SEP is optional.")
                 .setPositiveButton("Выберете IPSW") { _, _ -> open("unlock") }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
