@@ -152,7 +152,6 @@ class NarceActivity : AppCompatActivity() {
     private fun home() {
         val inputs = NarcePrefs.inputs(prefs)
         val manager = NarcePrefs.manager(prefs)
-        brand()
         header("NarceOS", "iPhone 11 · any iOS build · Material You")
         card(
             row("↓", "Выберете IPSW",

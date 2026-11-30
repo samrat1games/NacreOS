@@ -89,11 +89,17 @@ Android guests' tables, pins or tests know it.
 
 ## In the app
 
-The iOS card opens **NarceOS** (`NarceActivity`), the app's own home for it (the APK's label is NarceOS too).
-It is a **Material You** screen: Android's dynamic tonal palette (`system_accent1_*`, `system_neutral*_*`), 28 dp
-tonal cards, pill buttons and tonal icon circles; it follows the wallpaper and light/dark mode. The home is the
-boot mark, then **Выберете IPSW**, **Скачать IPA**, **Поменять/Удалить менеджер**, then **Запустить iOS**,
-Features, This phone and **Ещё** (Set up iOS, Root mode and Diagnostics). There is no Android systems row.
+The app opens on **NarceOS**'s one-button home (`LauncherActivity`): the boot mark's wordmark, one
+pill — **Запустить iOS** — and the version line. The pill starts the switch when the files are ready
+(`OneiosSwitchConfirm`, then `OneiosActivity`) and opens the set-up home (`NarceActivity`) when they are not. The
+gear opens Advanced; there is no carousel, no cards and no update banner. It follows the wallpaper and light/dark
+mode.
+
+The set-up home is **NarceOS** too (the APK's label is NarceOS). It is a **Material You** screen: Android's dynamic
+tonal palette (`system_accent1_*`, `system_neutral*_*`), 28 dp tonal cards, pill buttons and tonal icon circles. The
+screen is the boot mark, then **Выберете IPSW**, **Скачать IPA**, **Поменять/Удалить менеджер**, then
+**Запустить iOS**, Features, This phone and **Ещё** (Set up iOS, Root mode and Diagnostics). There is no Android
+systems row.
 
 **Выберете IPSW** is the one gate: the **IPSW** is required (a `.ipsw`, any iOS build for the iPhone 11); the
 **SEP key** (an opaque string, optional) and the **SEP password file** (a `.sep` or `.sepkey`; the older `.sap`
