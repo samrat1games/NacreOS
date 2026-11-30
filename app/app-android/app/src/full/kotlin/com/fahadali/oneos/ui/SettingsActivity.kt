@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.fahadali.oneos.core.model.NarceUnlock
 import com.fahadali.oneos.core.model.OneiosChoices
 
@@ -64,6 +65,19 @@ class SettingsActivity : AppCompatActivity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         setContentView(root())
+        bars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bars()
+    }
+
+    private fun bars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !Skin.dark(this@SettingsActivity)
+            isAppearanceLightNavigationBars = !Skin.dark(this@SettingsActivity)
+        }
     }
 
     private fun root(): View {

@@ -64,7 +64,10 @@ class LauncherActivity : AppCompatActivity() {
         window.navigationBarColor = Color.TRANSPARENT
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !Skin.dark(this)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !Skin.dark(this@LauncherActivity)
+            isAppearanceLightNavigationBars = !Skin.dark(this@LauncherActivity)
+        }
         setContentView(build())
     }
 
@@ -72,7 +75,10 @@ class LauncherActivity : AppCompatActivity() {
         super.onResume()
         // One read per process: the old onResume refresh called root every time the home came back.
         if (OneiosJob.state.status == null && !OneiosJob.state.busy) OneiosJob.refresh(this)
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !Skin.dark(this)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !Skin.dark(this@LauncherActivity)
+            isAppearanceLightNavigationBars = !Skin.dark(this@LauncherActivity)
+        }
     }
 
     override fun onStart() {

@@ -64,7 +64,7 @@ Both are a zstd-compressed tar with a manifest at the top: `runtime.json` or `ma
 `xnuhost` (its path) and `image_formats` (the image formats it boots). The exact schema is in OneiOS's
 `oneos/interface.md`; the image side follows OneiOS's `docs/image-format.md` once that exists.
 
-## Scope: every Samsung Galaxy host, iPhone 11 image
+## Scope: every Samsung Galaxy host, iPhone18,2 image
 
 NarceOS is one GSI-style build. `OneiosSystem.offeredOn(profile, isSamsung)`
 (`core/model/.../Oneios.kt`) is true for every enabled profile in `Profiles.BUILT_IN`, and for a Samsung phone
@@ -78,8 +78,8 @@ The app now offers **iOS only**: the Android systems are gone from Choose a syst
 (`SystemsActivity` builds one card, the iOS entry). The old Android screens and scripts stay in the tree for the
 legacy flows, but the chooser never lists them.
 
-The restore target is **iPhone 11** (`iPhone12,1`) and the IPSW picker accepts **any `.ipsw`**, so any iOS build
-Apple signed for that phone can be chosen. The kernel profile shipped in this tree is still
+The restore target is **iPhone18,2** and the IPSW picker accepts **any `.ipsw`**, so any iOS build Apple signed
+for that phone can be chosen. The kernel profile shipped in this tree is
 `kernel/profiles/iphone18-2-ios27.md` (iPhone18,2, iOS 27), so a non-iPhone18,2/iOS 27 IPSW is experimental and
 will not boot until a matching profile and kernel exist. The screen says Experimental; it does not claim the
 runtime has that profile yet.
@@ -89,14 +89,21 @@ Android guests' tables, pins or tests know it.
 
 ## In the app
 
-The app opens on **NarceOS**'s Dopamine-shaped home (`LauncherActivity`): a teal dusk, the wordmark and
-**OneiOS 27 · iPhone 11**, one translucent card, and the pill at the bottom. The four rows are **Настройки**
-(`NarceActivity`, the IPSW and managers), **Изменение MobileGestalt** (`MobileGestaltActivity`, the four
-feature switches), **Добавить IPA/Deb в систему** (`AddPackageActivity`, a package shelf) and **Авторы**
-(`TeamActivity`). There are no row icons: only the title, thin separators and a `›`. The pill starts the switch
-when the files are ready (`OneiosSwitchConfirm`, then `OneiosActivity`) and opens the set-up home when they are
-not. There is no carousel, no update banner and no gear; the palette is fixed teal, not the wallpaper. The app
-icon is the same dusk with a white **N** (`ic_launcher_background` / `ic_launcher_foreground`).
+The app opens on **NarceOS**'s Dopamine-shaped home (`LauncherActivity`): a teal dusk, the wordmark, **iOS 27**
+and **Version <versionName>**, one translucent card, and the pill at the bottom. The four rows are **Настройки**
+(`SettingsActivity`: language, theme and the optional SEP/IPSW files), **Изменение MobileGestalt**
+(`MobileGestaltActivity`, the four feature switches), **Добавить IPA/Deb в систему** (`AddPackageActivity`, a
+package shelf) and **Авторы** (`TeamActivity`). There are no row icons: only the title, thin separators and a `›`.
+The pill starts the switch directly: if the IPSW is not set it opens the system file picker once, stores the
+path, then calls `OneiosJob.switch` and shows `OneiosSwitchActivity`; it never opens the old set-up home and
+never gates on a manager or IPA. The old `OneiosSwitchConfirm` screen stays in the tree for the set-up flow, not
+for the home. There is no carousel, no update banner and no gear; the palette comes from `Skin` (dark dusk or a
+light mint per Settings), not the wallpaper; language uses `AppCompatDelegate` locales. The app icon is the same
+dusk with a white **N** (`ic_launcher_background` / `ic_launcher_foreground`).
+
+The home no longer draws the 760 dp translucent radial light of the first build: it was a second full-screen
+layer and raised the app's EGL footprint to 77 MB. With the flat gradient and one root-status read per process
+(not on every resume), the measured home is 38.9 MB EGL and 234 MB RSS (was 284 MB on 0.5.55).
 
 **MobileGestalt** stores its switches in the same `features` set as **Features** in the set-up home, so a change
 on either screen reaches `make-image` as `--feature`; **Stage Manager** still requires **iPad mode**. **Добавить
@@ -109,14 +116,15 @@ screen is the boot mark, then **Выберете IPSW**, **Скачать IPA**,
 **Запустить iOS**, Features, This phone and **Ещё** (Set up iOS, Root mode and Diagnostics). There is no Android
 systems row.
 
-**Выберете IPSW** is the one gate: the **IPSW** is required (a `.ipsw`, any iOS build for the iPhone 11); the
-**SEP key** (an opaque string, optional) and the **SEP password file** (a `.sep` or `.sepkey`; the older `.sap`
-and `.sapkey` still work) are optional and can both stay empty. The app stores paths root can read (internal
-storage: Download, Documents), shows the key masked, and uploads nothing. **Запустить iOS** and **Make iOS
-image** both refuse to start until the IPSW is set and any chosen SEP value is valid (`NarceUnlock.Inputs.ready`;
-`NarceUnlockTest` covers the rules). The Make iOS image request still sends only the IPSW as `source`, because
-`make-image`'s parser rejects unknown keys. The SEP key and file are the app's restore credentials, not a new root
-protocol.
+**IPSW** is the only file the first launch needs (a `.ipsw`, any iOS build for iPhone18,2); the home asks for it
+once, then switches. **SEP** is optional and lives in **Настройки** as well: the **SEP key** (an opaque string)
+and the **SEP password file** (a `.sep` or `.sepkey`; the older `.sap` and `.sapkey` still work) can both stay
+empty. The app stores paths root can read (internal storage: Download, Documents), shows the key masked, and
+uploads nothing. The legacy set-up home still validates the IPSW and any chosen SEP value
+(`NarceUnlock.Inputs.ready`; `NarceUnlockTest` covers the rules), but the home does not: `OneiosJob.switch` is
+called directly and the switch's own root preflight speaks if it refuses. The Make iOS image request still sends
+only the IPSW as `source`, because `make-image`'s parser rejects unknown keys. The SEP key and file are the app's
+restore credentials, not a new root protocol.
 
 **Скачать IPA** asks which package the file is for — **Sileo** (`.deb`), **Filza** (`.ipa`), **TrollStore
 Helper** (`.deb`) or **NewTerm 3** (`.deb`) — then opens the file picker and keeps the path in the `narce`
