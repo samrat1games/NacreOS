@@ -10,6 +10,10 @@ restart. If that ever does nothing, **Power + Volume Down held until the phone r
 OneiOS is https://github.com/akshaynexus/OneiOS. Its plan is `docs/plan.md` there; the contract between this fork
 and its runtime is `oneos/interface.md` there ("session ABI 1"). This page is the fork's side.
 
+**Names in the app.** Every label that used to read OneiOS reads NarceOS now (the runtime is the *NarceOS
+runtime*, the download is *from NarceOS's releases*). OneiOS stays the name of the upstream project and its
+repository; the technical sections below still use it.
+
 **On the phone so far** (the S24 Ultra, 2026-11-11, 0.4.76 to 0.4.79, runtime 0.1.6): the preflight, the zygote
 stop, the watchdog feeder and the in-place return ran, twice to One UI in 45 s. **xnuhost has never started
 there**, and one return stood still with a black screen; both causes are found and fixed in 0.4.81 ("What the
@@ -191,7 +195,7 @@ the steps say what is done; the line under them says what comes next ("Then: Mak
 | Step | Done (its line) | Next (its line; the button) |
 |---|---|---|
 | Check this phone | `Galaxy S24 Ultra · root allowed` | a refusal of root or of the phone (Allow root access; Check again) |
-| Get the OneiOS runtime | `Version 0.1.6 · 12 files, 12 MB · every file checked` (or `placeholder, can't start iOS`, `check failed`) | "Holds xnuhost, the program that runs iOS"; **Get the runtime**: "Do you have the runtime file?" Yes: the picker; No, download it: OneiOS's latest release |
+| Get the NarceOS runtime | `Version 0.1.6 · 12 files, 12 MB · every file checked` (or `placeholder, can't start iOS`, `check failed`) | "Holds xnuhost, the program that runs iOS"; **Get the runtime**: "Do you have the runtime file?" Yes: the picker; No, download it: NarceOS's latest release |
 | Make your iOS image | `iOS 27.0.1 (24A446) · 17.9 GB · every file as staged` | "This phone downloads iOS 27.0.1 from Apple and builds the image itself"; **Make iOS image**: the download, the room it needs and this phone's free room, then Make it (the flow's own screen, "Make iOS image (no PC)") or I have the file (the picker) |
 | iOS's own data | `New: made at the first switch` or `Kept from earlier sessions` | |
 | Last check before the switch | `Ready to switch` | the preflight's refusal in plain words, with its fix |
@@ -206,11 +210,11 @@ ready" and **Continue** opens iOS 27's page. A download or an import started on 
 
 `OneiosActivity`, a system page's layout (`activity_environment`), the artwork on top, then:
 
-- **On this phone**: four check tiles, tinted by their state: *OneiOS runtime* (`0.1.6 · checked`), *iOS image
+- **On this phone**: four check tiles, tinted by their state: *NarceOS runtime* (`0.1.6 · checked`), *iOS image
   set* (`iOS 27.0.1 · checked`), *iOS data* (New or Kept), *Last check* (Passed, Refused, Not run yet).
 - **What stops the switch**, one row: the plain refusal and its fix (tap it), or "Ready to switch".
-- **OneiOS runtime**: what is staged (`xnuhost at bin/xnuhost · session ABI 1 (this OneOS: 1) · boots image format
-  1`); *Download from OneiOS's releases* (the latest); *Download a release by its tag*; *I have the file*.
+- **NarceOS runtime**: what is staged (`xnuhost at bin/xnuhost · session ABI 1 (this OneOS: 1) · boots image format
+  1`); *Download from NarceOS's releases* (the latest); *Download a release by its tag*; *I have the file*.
 - **iOS image set**: what is staged (`Image format 1 · the runtime boots format 1`); *I have the file*; *How to
   build it*; *iOS data* and what keeps or deletes it.
 - **Phone-built kernel** ("Kernel updates" below): the runtime's kernel and the image's `kernel.kc` with its
@@ -590,7 +594,7 @@ runtime can't make the image yet".
 iOS 27 (OneiOS) → **Hardware checks**: OneiOS's own phone tools, run as root **while One UI keeps running**, one row
 per check. They come in the runtime package (`bin/bridgectl`, `gpuctl`, `displayctl`, `brightctl`, `camctl`; OneiOS
 release `v0.1.0` is the first that has them all), so the screen uses the staged runtime; with none staged it shows
-*Download from OneiOS's releases* first (the latest release, the same download as on the iOS screen).
+*Download from NarceOS's releases* first (the latest release, the same download as on the iOS screen).
 **None of the tools has run on the phone yet**: the first Run all is their first run.
 
 | Row | Command (in `runtime/bin`) | Limit | Said before it runs |

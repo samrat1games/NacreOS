@@ -35,7 +35,7 @@
             android:name=".session.PrepareService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <!-- Holds the app while a OneiOS download or import runs (docs/oneios.md, "Importing either package"). -->
+        <!-- Holds the app while a NarceOS download or import runs (docs/oneios.md, "Importing either package"). -->
         <service
             android:name=".session.OneiosService"
             android:exported="false"
@@ -57,7 +57,7 @@
             android:parentActivityName=".ui.LauncherActivity" />
         <activity android:name=".ui.AddPackageActivity" android:exported="false" android:label="Добавить IPA/Deb"
             android:parentActivityName=".ui.LauncherActivity" />
-        <!-- iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
+        <!-- iOS 27 (NarceOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
         <activity
             android:name=".ui.OneiosActivity"
             android:exported="false"
@@ -75,7 +75,7 @@
             android:exported="false"
             android:label="@string/oneios_title"
             android:parentActivityName=".ui.OneiosActivity" />
-        <!-- Hardware checks of the iOS system: OneiOS's phone tools, run as root beside One UI. -->
+        <!-- Hardware checks of the iOS system: NarceOS's phone tools, run as root beside One UI. -->
         <activity
             android:name=".ui.OneiosChecksActivity"
             android:exported="false"

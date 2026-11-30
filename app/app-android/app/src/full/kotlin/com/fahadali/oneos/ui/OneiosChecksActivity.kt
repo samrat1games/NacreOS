@@ -31,8 +31,8 @@ import com.fahadali.oneos.session.OneiosJob
 import dev.oneuiproject.oneui.layout.ToolbarLayout
 
 /**
- * Hardware checks of the iOS 27 (OneiOS) system (docs/oneios.md): one row per
- * check, each a phone tool of the staged OneiOS runtime that root runs beside
+ * Hardware checks of the iOS 27 (NarceOS) system (docs/oneios.md): one row per
+ * check, each a phone tool of the staged NarceOS runtime that root runs beside
  * One UI ([OneiosChecksJob]). A row shows pass, fail or skipped and the tool's
  * line, has a Run button of its own, and opens the full output, which can be
  * copied and shared. Run all runs the ordinary checks in order; Share all is
@@ -303,7 +303,7 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
     }
 
     private fun header(): List<String> = listOf(
-        "OneOS ${BuildConfig.VERSION_NAME}, OneiOS runtime ${OneiosChecksJob.state.status?.runtime?.version ?: "none"}",
+        "OneOS ${BuildConfig.VERSION_NAME}, NarceOS runtime ${OneiosChecksJob.state.status?.runtime?.version ?: "none"}",
         "${Build.MODEL} (${Build.DEVICE}), Android ${Build.VERSION.RELEASE}, ${Build.DISPLAY}",
         java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()),
     )
@@ -315,7 +315,7 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
 
     private fun share(subject: String, text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "OneiOS: $subject")
+            .putExtra(Intent.EXTRA_SUBJECT, "NarceOS: $subject")
             .putExtra(Intent.EXTRA_TEXT, text.take(SHARE_MAX))
         try {
             startActivity(Intent.createChooser(send, getString(R.string.oneios_checks_share)))

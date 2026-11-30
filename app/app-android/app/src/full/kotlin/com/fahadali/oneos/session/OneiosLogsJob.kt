@@ -16,7 +16,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * The session logs of the iOS 27 (OneiOS) system (docs/oneios.md, "Session
+ * The session logs of the iOS 27 (NarceOS) system (docs/oneios.md, "Session
  * logs"): what xnuhost, the switch, the return and the helpers left in the
  * stage, read as root with `oneios_root.sh logs` and `logfile`. Both verbs
  * only read; root writes nothing.
@@ -50,7 +50,7 @@ object OneiosLogsJob : BackgroundJob<OneiosLogsJob.State>(State(), "oneos-oneios
         val listing: Boolean = false,
         /** What root listed; null until the first read. */
         val list: OneiosLogs.Listing? = null,
-        /** No stage on this phone: OneiOS was never set up here. */
+        /** No stage on this phone: NarceOS was never set up here. */
         val noStage: Boolean = false,
         val problem: String? = null,
         val open: Open? = null,
@@ -110,7 +110,7 @@ object OneiosLogsJob : BackgroundJob<OneiosLogsJob.State>(State(), "oneos-oneios
     private fun chunk(app: Context, id: String, end: Long, bytes: Int): Pair<OneiosLogs.Chunk?, String?> = try {
         val a = logVerb(app, OneiosRoot.Verb.LOGFILE, listOf(id, end.toString(), bytes.toString()))
         when {
-            a == null -> null to "OneiOS is not set up on this phone."
+            a == null -> null to "NarceOS is not set up on this phone."
             !a.ok -> null to a.problem
             else -> OneiosLogs.parseChunk(id, a.reply.results, a.lines)?.let { it to null } ?: (null to "root's answer could not be read")
         }

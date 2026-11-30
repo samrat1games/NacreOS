@@ -22,7 +22,7 @@ import com.fahadali.oneos.core.root.RootReply
 import com.fahadali.oneos.core.root.RootShell
 
 /**
- * The flows OneiOS's Rust tools run on the phone (docs/oneios.md, "oneios-tool in the app"): one
+ * The flows NarceOS's Rust tools run on the phone (docs/oneios.md, "oneios-tool in the app"): one
  * `oneios-tool serve` of the staged runtime per flow ([OneiosToolSession], root's `tool work|read`), its requests
  * sent in a fixed order, every line shown as it comes ([OneiosToolFlow]). The tool does the work, the checks and
  * the step decisions, on all cores at nice 10 with its own heat stop; this job only starts it on its own thread,
@@ -50,7 +50,7 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
     enum class Flow(val mode: String, val requests: List<Request>, val showAll: Boolean = false) {
         /**
          * Make iOS image, with no PC ([OneiosMakeImage]; docs/oneios.md, "Make iOS image"): root's `status` (and the
-         * latest OneiOS runtime first when the staged one carries no kernel or its tool has no `make-image`), the
+         * latest NarceOS runtime first when the staged one carries no kernel or its tool has no `make-image`), the
          * pairing files into `kb/` (root's `kbinput` ×12), root's `begin image`, then the tool's one `make-image`
          * (fetch from Apple, decrypt, the volumes, the root tweaks, the seed, the kernelcache, the prelink with its
          * audit, the manifest, verify, the lists) into `image.new`, and root's `finish image` with its result's four

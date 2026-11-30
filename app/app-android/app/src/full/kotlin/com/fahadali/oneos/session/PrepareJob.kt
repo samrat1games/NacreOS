@@ -178,7 +178,7 @@ object PrepareJob : BackgroundJob<PrepareJob.State>(State(), "oneos-prepare") {
 
     /**
      * The byte rate, the time left (shown after 30 s of byte flow) and how often the screen hears of
-     * the bytes: at most every 250 ms (0.4.41). [ByteMeter], shared with the OneiOS import.
+     * the bytes: at most every 250 ms (0.4.41). [ByteMeter], shared with the NarceOS import.
      */
     private val meter = ByteMeter(SystemClock::elapsedRealtime, updateMs = 250, estimateMs = 30_000)
 

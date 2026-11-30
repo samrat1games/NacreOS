@@ -17,7 +17,7 @@ import com.fahadali.oneos.session.OneiosJob
 /**
  * Switch to iOS 27? (docs/oneios.md, "In the app"): the Android systems' Switch confirm
  * (dialog_switch, home_way_tile, home_switch_ack), with the ways back of an iOS session as its tiles
- * (OneiOS's oneos/interface.md, section 6, and docs/oneios.md, "Getting back to One UI"): Volume Up +
+ * (NarceOS's oneos/interface.md, section 6, and docs/oneios.md, "Getting back to One UI"): Volume Up +
  * Volume Down for 3 s, the same keys while iOS is still starting (a return asked during the switch
  * wins), One UI coming back by itself when iOS never shows, and Power + Volume Down. Three boxes:
  * "I have read how to get back" and the experimental tick (root's `switch` gets it, as before) every
@@ -77,7 +77,7 @@ internal object OneiosSwitchConfirm {
             text = a.getString(R.string.oneios_ack)
             ackList.addView(this)
         }
-        // `offered` says this device can see OneiOS, not that it is the S24 Ultra.
+        // `offered` says this device can see NarceOS, not that it is the S24 Ultra.
         // Every device gets the acknowledgement so non-home devices can pass the switch gate.
         val deviceBox = (inflater.inflate(R.layout.home_switch_ack, ackList, false) as CheckBox).apply {
             text = a.getString(R.string.oneios_not_this_phone_ack)

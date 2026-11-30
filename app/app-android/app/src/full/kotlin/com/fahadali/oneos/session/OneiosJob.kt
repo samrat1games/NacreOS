@@ -40,8 +40,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Everything the app does for the iOS 27 (OneiOS) system (docs/oneios.md):
- * read what is staged, download the runtime package from OneiOS's releases,
+ * Everything the app does for the iOS 27 (NarceOS) system (docs/oneios.md):
+ * read what is staged, download the runtime package from NarceOS's releases,
  * import a runtime package or the iOS image set from a file the user picked,
  * switch, and remove. Each change is a verb of `oneios_root.sh` through
  * [OneiosRoot]'s launcher; the image set is never downloaded.
@@ -143,7 +143,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     internal fun rootScript(app: Context): ByteArray {
         val b = app.assets.open(OneiosRoot.ASSET).use { it.readBytes() }
         if (b.size.toLong() != BuildConfig.ONEIOS_ROOT_BYTES || Hashes.sha256(b) != BuildConfig.ONEIOS_ROOT_SHA256) {
-            throw Failed("the OneiOS root script in the app is not the pinned one")
+            throw Failed("the NarceOS root script in the app is not the pinned one")
         }
         return b
     }
@@ -244,8 +244,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     /** Read only: what is staged and whether a switch would start. */
     fun refresh(ctx: Context) = job(ctx, Phase.CHECKING, OneiosFlow.Job.CHECK, "Checking what is on this phone…") { null }
 
-    /** The runtime package of OneiOS's latest release, or of [tag]. */
-    fun downloadRuntime(ctx: Context, tag: String?) = job(ctx, Phase.DOWNLOADING, OneiosFlow.Job.DOWNLOAD_RUNTIME, "Looking for the OneiOS runtime…") { app ->
+    /** The runtime package of NarceOS's latest release, or of [tag]. */
+    fun downloadRuntime(ctx: Context, tag: String?) = job(ctx, Phase.DOWNLOADING, OneiosFlow.Job.DOWNLOAD_RUNTIME, "Looking for the NarceOS runtime…") { app ->
         stageRelease(app, tag, unless = null).second
     }
 
@@ -260,7 +260,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         if (state.busy) return OneiosMakeImage.Runtime.Failed("another iOS job runs")
         cancelled = false
         meter.reset()
-        update(state.copy(phase = Phase.DOWNLOADING, job = OneiosFlow.Job.DOWNLOAD_RUNTIME, last = null, failure = null, message = "Looking for the OneiOS runtime…",
+        update(state.copy(phase = Phase.DOWNLOADING, job = OneiosFlow.Job.DOWNLOAD_RUNTIME, last = null, failure = null, message = "Looking for the NarceOS runtime…",
             failed = false, done = 0, total = 0, file = null, bytesPerSecond = 0, etaSeconds = null))
         val result = runCatching { stageRelease(app, null, unless) }
         val why = result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
@@ -269,7 +269,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         val (release, line) = result.getOrNull() ?: (null to null)
         update(
             State(
-                Phase.IDLE, status, offered, why ?: line ?: "OneiOS runtime ${release?.version} is the newest; it is staged already.", failed = why != null,
+                Phase.IDLE, status, offered, why ?: line ?: "NarceOS runtime ${release?.version} is the newest; it is staged already.", failed = why != null,
                 last = OneiosFlow.Job.DOWNLOAD_RUNTIME, failure = why,
                 runtimeRecord = record(app, OneiosKind.RUNTIME), imageRecord = record(app, OneiosKind.IMAGE),
             ),
@@ -287,7 +287,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     }
 
     /**
-     * The runtime package of OneiOS's latest release (or of [tag]) downloaded and staged: the release, and the line
+     * The runtime package of NarceOS's latest release (or of [tag]) downloaded and staged: the release, and the line
      * for the screen; that line is null when the release's version is [unless] (nothing was downloaded).
      */
     private fun stageRelease(app: Context, tag: String?, unless: String?): Pair<OneiosRelease, String?> {
@@ -348,7 +348,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
      * downloads the new runtime package to the cache, reads its runtime.json
      * (no staging), compares its `kernel` with the staged one.
      */
-    fun checkKernel(ctx: Context) = job(ctx, Phase.CHECKING, OneiosFlow.Job.CHECK, "Looking for a newer OneiOS kernel…") { app ->
+    fun checkKernel(ctx: Context) = job(ctx, Phase.CHECKING, OneiosFlow.Job.CHECK, "Looking for a newer NarceOS kernel…") { app ->
         val line = try {
             checkKernelNow(app)
         } catch (e: Failed) {
@@ -394,7 +394,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         OneiosKbFiles.NAMES.filter { it != "kernelcache.macho" }.associateWith { name -> app.assets.open("kb/$name").use { it.readBytes() } }
 
     /**
-     * Optional, with no download: Apple's decoded kernelcache from a file a PC wrote (OneiOS's image build leaves
+     * Optional, with no download: Apple's decoded kernelcache from a file a PC wrote (NarceOS's image build leaves
      * `kernelcache.macho`), checked against the profile's pin, into the stage. Update the kernel fetches it from
      * Apple itself, so this is only for a phone without a network.
      */
@@ -492,13 +492,13 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     }
 
     private fun runtimeLine(m: OneiosManifest): String =
-        if (m.placeholder) "OneiOS runtime ${m.version} is staged. It carries a placeholder instead of xnuhost, so it cannot start iOS yet."
-        else "OneiOS runtime ${m.version} is staged."
+        if (m.placeholder) "NarceOS runtime ${m.version} is staged. It carries a placeholder instead of xnuhost, so it cannot start iOS yet."
+        else "NarceOS runtime ${m.version} is staged."
 
     // --- Staging ----------------------------------------------------------------------
 
     private fun tar(raw: InputStream): InputStream =
-        // The window both packages are packed with is at most 2^27 (OneiOS's oneos/interface.md).
+        // The window both packages are packed with is at most 2^27 (NarceOS's oneos/interface.md).
         ZstdInputStream(BufferedInputStream(raw, 1 shl 20)).setContinuous(false).setLongMax(27)
 
     /** The bytes of a long copy, as setup counts them: the screen hears of them every 250 ms. */
@@ -573,7 +573,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         }
     }
 
-    // --- Downloads (the runtime only, only from OneiOS's releases) ---------------------
+    // --- Downloads (the runtime only, only from NarceOS's releases) ---------------------
 
     private fun open(url: String, accept: String?): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection

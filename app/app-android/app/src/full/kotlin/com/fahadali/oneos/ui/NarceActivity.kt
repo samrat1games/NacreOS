@@ -217,7 +217,7 @@ class NarceActivity : AppCompatActivity() {
     private fun more() {
         header("Ещё", "Setup, features and checks.")
         card(
-            row("↓", "Set up iOS", "Download the OneiOS runtime, then import the image set") {
+            row("↓", "Set up iOS", "Download the NarceOS runtime, then import the image set") {
                 startActivity(OneiosSetupActivity.intent(this))
             },
             row("✦", "Features", "Dynamic Island, Always-On, Stage Manager") { open("features") },

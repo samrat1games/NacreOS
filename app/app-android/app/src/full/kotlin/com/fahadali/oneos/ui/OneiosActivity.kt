@@ -25,7 +25,7 @@ import com.fahadali.oneos.session.OneiosToolJob
 import dev.oneuiproject.oneui.R as Icons
 
 /**
- * iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"), as an Android system's page is
+ * iOS 27 (NarceOS)'s page (docs/oneios.md, "In the app"), as an Android system's page is
  * (EnvironmentActivity, the same activity_environment layout): the artwork, the state of the iOS
  * files on this phone as check tiles (the runtime and its check, the image set and its check, iOS's
  * data, the last check before the switch), the one thing that stops the switch in plain words with
@@ -269,7 +269,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
             startActivity(OneiosLogsActivity.intent(this))
         }
 
-        // Tools: OneiOS's phone checks beside One UI, and oneios-tool's flows (docs/oneios.md, "oneios-tool in the app").
+        // Tools: NarceOS's phone checks beside One UI, and oneios-tool's flows (docs/oneios.md, "oneios-tool in the app").
         val tools = PrebootCards.section(column, getString(R.string.oneios_tools))
         PrebootCards.row(tools, getString(R.string.oneios_checks), getString(R.string.oneios_checks_line), chevron = true) {
             startActivity(OneiosChecksActivity.intent(this))

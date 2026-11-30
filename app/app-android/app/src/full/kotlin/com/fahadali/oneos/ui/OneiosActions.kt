@@ -115,7 +115,7 @@ internal object OneiosActions {
         showProgress(a)
     }
 
-    /** "Do you have the file?", as the Android systems' Set up asks: yes, the picker; no, OneiOS's latest release. */
+    /** "Do you have the file?", as the Android systems' Set up asks: yes, the picker; no, NarceOS's latest release. */
     fun askRuntime(a: AppCompatActivity, picker: OneiosPicker) {
         AlertDialog.Builder(a).setTitle(R.string.oneios_step_runtime)
             .setMessage(R.string.oneios_runtime_question)

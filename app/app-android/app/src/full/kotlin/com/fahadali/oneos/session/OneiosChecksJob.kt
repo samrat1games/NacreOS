@@ -14,7 +14,7 @@ import com.fahadali.oneos.core.root.RootShell
 import java.io.File
 
 /**
- * The hardware checks of the iOS 27 (OneiOS) system (docs/oneios.md, "Hardware
+ * The hardware checks of the iOS 27 (NarceOS) system (docs/oneios.md, "Hardware
  * checks"): each is one `check <id>` of `oneios_root.sh`, which runs a tool of
  * the staged runtime beside One UI under a time limit of root's own. Nothing
  * here starts a session.
@@ -120,7 +120,7 @@ object OneiosChecksJob : BackgroundJob<OneiosChecksJob.State>(State(), "oneos-on
             // The staged script is this build's after a status (which may install it), and the runtime is known.
             val (status, problem) = readStatus(app)
             if (status == null || status.runtime == null || status.sessionOpen) {
-                val why = problem ?: if (status?.sessionOpen == true) "An iOS session is open: the checks only run beside One UI." else "No OneiOS runtime is staged."
+                val why = problem ?: if (status?.sessionOpen == true) "An iOS session is open: the checks only run beside One UI." else "No NarceOS runtime is staged."
                 update(state.copy(running = null, queued = emptyList(), status = status ?: state.status, problem = why))
                 return@execute
             }

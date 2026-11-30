@@ -22,7 +22,7 @@ import dev.oneuiproject.oneui.widget.CardItemView
 /**
  * Set up iOS 27 (docs/oneios.md, "In the app"): the Android systems' Setting up screen
  * (activity_setup_progress, setup_progress_screen, the same step rows, rings and footer) for the iOS
- * system's steps ([OneiosFlow]): check this phone, get the OneiOS runtime, import the iOS image set,
+ * system's steps ([OneiosFlow]): check this phone, get the NarceOS runtime, import the iOS image set,
  * iOS's data, the last check before the switch. The title says what to do now, the footer's main
  * button does it (one action), the steps say what is done and with which versions and checks, and the
  * line under them what comes next. A download or an import shows its bytes here; Stop ends it.

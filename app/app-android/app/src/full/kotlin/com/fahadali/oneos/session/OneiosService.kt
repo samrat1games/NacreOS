@@ -7,7 +7,7 @@ import com.fahadali.oneos.ui.OneiosSetupActivity
 import com.fahadali.oneos.ui.OneiosToolActivity
 
 /**
- * Keeps a OneiOS download, import or oneios-tool flow alive while it runs, as [PrepareService] does for
+ * Keeps a NarceOS download, import or oneios-tool flow alive while it runs, as [PrepareService] does for
  * setup ([KeepAliveService]): 0.4.76 ran the import as a plain job of the app, which Android freezes a few
  * seconds after the screen turns off or the app leaves the screen, and root then waited for bytes
  * that did not come. It also keeps the CPU awake, only while the work runs. A flow of [OneiosToolJob]

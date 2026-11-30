@@ -15,7 +15,7 @@ import com.fahadali.oneos.R
 
 /**
  * Keeps a long job of the app alive while it runs: setting up an Android system
- * ([PrepareService], 0.4.41) and importing a OneiOS package ([OneiosService]).
+ * ([PrepareService], 0.4.41) and importing a NarceOS package ([OneiosService]).
  * A job in the app process dies with its task, and an app that is not on the
  * screen is frozen: while the job is busy this foreground service holds the
  * process, and its notification shows the step and its progress; it stops

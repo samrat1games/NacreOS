@@ -17,7 +17,7 @@ import com.fahadali.oneos.session.OneiosToolJob
 import dev.oneuiproject.oneui.layout.ToolbarLayout
 
 /**
- * One flow of OneiOS's Rust tools on this phone ([OneiosToolJob]; docs/oneios.md, "oneios-tool in the app"):
+ * One flow of NarceOS's Rust tools on this phone ([OneiosToolJob]; docs/oneios.md, "oneios-tool in the app"):
  * Make iOS image, Check every file, the CPU, the session's log, iOS's own log. What it shows is what the tool
  * sent, nothing worked out here: the steps with their marks (done, running, next, waiting, failed), what runs
  * now with its progress and the time left, the space a request needs and has, a heat pause, the tool's output

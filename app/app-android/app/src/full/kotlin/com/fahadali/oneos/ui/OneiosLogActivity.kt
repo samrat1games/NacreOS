@@ -25,7 +25,7 @@ import com.fahadali.oneos.session.OneiosLogsJob
 import dev.oneuiproject.oneui.layout.ToolbarLayout
 
 /**
- * One session log of the iOS 27 (OneiOS) system (docs/oneios.md, "Session
+ * One session log of the iOS 27 (NarceOS) system (docs/oneios.md, "Session
  * logs"). The end of the log is read and shown first; earlier chunks follow by
  * themselves up to 4 MiB, and "Load earlier lines" reads more. Above the lines:
  * for an xnuhost log its summary (how far the boot got, the kernel panic, the

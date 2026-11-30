@@ -22,7 +22,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Session logs of the iOS 27 (OneiOS) system (docs/oneios.md): this session's
+ * Session logs of the iOS 27 (NarceOS) system (docs/oneios.md): this session's
  * or the last one's xnuhost log and the five before it, each with the time of
  * its last line, its size and how the session ended, and the switch's, the
  * return's and the helpers' logs. A row opens the log ([OneiosLogActivity]);
@@ -154,7 +154,7 @@ class OneiosLogsActivity : EdgeToEdgeActivity() {
         fun time(epochSeconds: Long): String = TIME.format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
 
         fun header(ctx: Context): List<String> = listOf(
-            "OneOS ${BuildConfig.VERSION_NAME}, iOS 27 (OneiOS) session logs",
+            "OneOS ${BuildConfig.VERSION_NAME}, iOS 27 (NarceOS) session logs",
             "${Build.MODEL} (${Build.DEVICE}), Android ${Build.VERSION.RELEASE}, ${Build.DISPLAY}",
             TIME.format(java.time.ZonedDateTime.now()),
         )
@@ -164,7 +164,7 @@ class OneiosLogsActivity : EdgeToEdgeActivity() {
             val uri = FileProvider.getUriForFile(ctx, "${BuildConfig.APPLICATION_ID}.findings", shared.file)
             val send = Intent(Intent.ACTION_SEND).setType(shared.mime)
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, "OneiOS: ${shared.subject}")
+                .putExtra(Intent.EXTRA_SUBJECT, "NarceOS: ${shared.subject}")
                 .putExtra(Intent.EXTRA_TEXT, shared.text.take(20_000))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(shared.file.name, uri)
