@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.core.model.OneiosChoices
 import com.fahadali.oneos.session.OneiosJob
+import java.io.File
 
 /**
  * The Dopamine-shaped home: a teal dusk, the wordmark, one translucent menu, and the switch at the
@@ -101,7 +102,7 @@ class LauncherActivity : AppCompatActivity() {
             state.phase == OneiosJob.Phase.SWITCHING -> if (Lang.en(this)) "Switching to iOS…" else "Переключаюсь на iOS…"
             state.busy -> state.message ?: if (Lang.en(this)) "Working…" else "Работаю…"
             status == null -> if (Lang.en(this)) "Checking…" else "Проверяю…"
-            NarcePrefs.inputs(NarcePrefs.of(this)).ipswPath == null ->
+            ipsw() == null ->
                 if (Lang.en(this)) "IPSW is needed: it is asked on the first tap." else "Нужен IPSW: он спросится при первом нажатии."
             ready -> if (Lang.en(this)) "Ready. One tap and iOS starts." else "Готово. Одно нажатие — и iOS."
             else -> status.notReady ?: if (Lang.en(this)) "Needs the runtime and an image." else "Нужен runtime и образ."
@@ -275,7 +276,7 @@ class LauncherActivity : AppCompatActivity() {
             startActivity(OneiosSwitchActivity.intent(this))
             return
         }
-        if (NarcePrefs.inputs(NarcePrefs.of(this)).ipswPath == null) {
+        if (ipsw() == null) {
             toast(if (Lang.en(this)) "Choose the IPSW to start." else "Выберите IPSW для запуска.")
             pickIpsw.launch(arrayOf("*/*"))
             return
@@ -288,6 +289,9 @@ class LauncherActivity : AppCompatActivity() {
         OneiosJob.switch(this, true, true)
         if (OneiosJob.state.busy) startActivity(OneiosSwitchActivity.intent(this))
     }
+
+    /** The saved IPSW, when the file is still readable; a path from a backup or a deleted file is not ready. */
+    private fun ipsw(): String? = NarcePrefs.inputs(NarcePrefs.of(this)).ipswPath?.takeIf { File(it).isFile }
 
     private fun displayName(uri: Uri): String? = runCatching {
         contentResolver.query(uri, null, null, null, null)?.use { c ->

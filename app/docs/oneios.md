@@ -94,8 +94,8 @@ and **Version <versionName>**, one translucent card, and the pill at the bottom.
 (`SettingsActivity`: language, theme and the optional SEP/IPSW files), **Изменение MobileGestalt**
 (`MobileGestaltActivity`, the four feature switches), **Добавить IPA/Deb в систему** (`AddPackageActivity`, a
 package shelf) and **Авторы** (`TeamActivity`). There are no row icons: only the title, thin separators and a `›`.
-The pill starts the switch directly: if the IPSW is not set it opens the system file picker once, stores the
-path, then calls `OneiosJob.switch` and shows `OneiosSwitchActivity`; it never opens the old set-up home and
+The pill starts the switch directly: if the IPSW is not set (or its file has gone) it opens the system file
+picker once, stores the path, then calls `OneiosJob.switch` and shows `OneiosSwitchActivity`; it never opens the old set-up home and
 never gates on a manager or IPA. The old `OneiosSwitchConfirm` screen stays in the tree for the set-up flow, not
 for the home. There is no carousel, no update banner and no gear; the palette comes from `Skin` (dark dusk or a
 light mint per Settings), not the wallpaper; language uses `AppCompatDelegate` locales. The app icon is the same
