@@ -175,8 +175,8 @@ class LauncherActivity : AppCompatActivity() {
                 ColorStateList.valueOf(0x40FFFFFF),
                 GradientDrawable().apply {
                     cornerRadius = dp(32).toFloat()
-                    setColor(0x33234F47)
-                    setStroke(dp(1), 0x66D6F4EC)
+                    setColor(0x4D8FC9BC)
+                    setStroke(dp(1), 0x33FFFFFF)
                 },
                 null,
             )
