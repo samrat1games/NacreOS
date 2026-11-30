@@ -24,8 +24,11 @@
 # (and zygote_secondary) stopped, the kernel wakelock oneios_session, Samsung's
 # software watchdog closed and fed, the cgroup oneios_session (xnuhost's own),
 # OneOS's boot screen on a surfaceflinger layer until the guest's first frame,
-# and, with USB debugging on, the USB watcher's repairs (sys.usb.config, adbd
-# and the gadget's UDC, each only back to One UI's own value).
+# surfaceflinger restarted once with `debug.sf.set_idle_timer_ms` 0, so the
+# guest's first frame after a pause does not wait for the composer's idle
+# timer (the property stays off until the next boot), and, with USB debugging
+# on, the USB watcher's repairs (sys.usb.config, adbd and the gadget's UDC,
+# each only back to One UI's own value).
 #
 # The ways back to One UI, none of which needs anything from the guest
 # (docs/oneios.md, "Getting back to One UI"):
@@ -1131,6 +1134,20 @@ echo "Preflight passed (runtime $R_VERSION, xnuhost $R_XNUHOST, image iOS $I_VER
 if [ "$MODE" = --check ]; then
     echo "PREFLIGHT OK"
     exit 0
+fi
+
+# SurfaceFlinger reads its idle timer once, when it starts, and on this phone it is 5 s: after a pause the composer
+# stops scheduling frames, and the guest's next frame waits seconds for a buffer (runtime/display/README.md, "The
+# panel"). Turning the property off and restarting the composer here, while One UI is still whole, makes the restart
+# the only thing seen; every later session of this boot finds it already off.
+if [ "$(getprop debug.sf.set_idle_timer_ms)" != 0 ]; then
+    echo "SurfaceFlinger: idle timer $(getprop debug.sf.set_idle_timer_ms) ms -> off (one restart)"
+    setprop debug.sf.set_idle_timer_ms 0
+    setprop ctl.restart surfaceflinger
+    n=0
+    while [ $n -lt 50 ] && ! pidof surfaceflinger >/dev/null 2>&1; do sleep 0.2; n=$((n + 1)); done
+    pidof surfaceflinger >/dev/null 2>&1 ||
+        refuse "surfaceflinger did not come back after its idle timer was turned off"
 fi
 
 # --- THE SESSION -----------------------------------------------------------

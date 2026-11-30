@@ -80,9 +80,11 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
   In a takeover the helper also sets the display's normal power mode (`SurfaceControl.setDisplayPowerMode(token, 2)`):
   system_server, which normally ends doze, is gone, and an off display leaves surfaceflinger's scheduler on its idle
   timer. On 2026-11-30, without the call, a post waited about 2 s for a buffer and `dumpsys SurfaceFlinger` said
-  `hwVsyncState=Disabled`; with it the first post took 5.6 ms and `hwVsyncState=Enabled`. At idle the scheduler turns
-  hw vsync off again by design, so a later idle frame still waits for its timer; that is display scheduling, not the
-  guest's frame rate.
+  `hwVsyncState=Disabled`; with it the first post took 5.6 ms and `hwVsyncState=Enabled`. The idle timer itself is
+  surfaceflinger's `debug.sf.set_idle_timer_ms` (5000 ms on this phone), read once when surfaceflinger starts:
+  `oneios_switch.sh` sets it to 0 and restarts surfaceflinger before One UI is stopped (one flash, while One UI is
+  whole; `--check` does not restart it). The 2026-11-30 session then posted its first frame after a 65 s hold with a
+  3.7 ms buffer wait, where the timer on gave about 2 s.
   With `--no-projection` the helper sets neither the panel's mode nor its projection: the panel keeps whatever One UI
   left and the frame is scaled to its active mode. A panel whose active mode is already the native one is unaffected.
   Whether One UI's resolution setting is a panel mode or only a logical size on this phone is not known; the
