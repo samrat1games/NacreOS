@@ -47,6 +47,11 @@
         <!-- NarceOS: the Material You restore-style home of iOS (iPhone 11, any .ipsw; Start iOS, Choose IPSW, optional SEP, Features, Root mode). -->
         <activity android:name=".ui.NarceActivity" android:exported="false" android:label="NarceOS"
             android:parentActivityName=".ui.SystemsActivity" />
+        <!-- Dopamine-shaped home's switchboard and package shelf (0.5.54), no icons. -->
+        <activity android:name=".ui.MobileGestaltActivity" android:exported="false" android:label="MobileGestalt"
+            android:parentActivityName=".ui.LauncherActivity" />
+        <activity android:name=".ui.AddPackageActivity" android:exported="false" android:label="Добавить IPA/Deb"
+            android:parentActivityName=".ui.LauncherActivity" />
         <!-- iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
         <activity
             android:name=".ui.OneiosActivity"

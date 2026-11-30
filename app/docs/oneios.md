@@ -89,11 +89,19 @@ Android guests' tables, pins or tests know it.
 
 ## In the app
 
-The app opens on **NarceOS**'s one-button home (`LauncherActivity`): the boot mark's wordmark, one
-pill — **Запустить iOS** — and the version line. The pill starts the switch when the files are ready
-(`OneiosSwitchConfirm`, then `OneiosActivity`) and opens the set-up home (`NarceActivity`) when they are not. The
-gear opens Advanced; there is no carousel, no cards and no update banner. It follows the wallpaper and light/dark
-mode.
+The app opens on **NarceOS**'s Dopamine-shaped home (`LauncherActivity`): a teal dusk, the wordmark and
+**OneiOS 27 · iPhone 11**, one translucent card, and the pill at the bottom. The four rows are **Настройки**
+(`NarceActivity`, the IPSW and managers), **Изменение MobileGestalt** (`MobileGestaltActivity`, the four
+feature switches), **Добавить IPA/Deb в систему** (`AddPackageActivity`, a package shelf) and **Авторы**
+(`TeamActivity`). There are no row icons: only the title, thin separators and a `›`. The pill starts the switch
+when the files are ready (`OneiosSwitchConfirm`, then `OneiosActivity`) and opens the set-up home when they are
+not. There is no carousel, no update banner and no gear; the palette is fixed teal, not the wallpaper. The app
+icon is the same dusk with a white **N** (`ic_launcher_background` / `ic_launcher_foreground`).
+
+**MobileGestalt** stores its switches in the same `features` set as **Features** in the set-up home, so a change
+on either screen reaches `make-image` as `--feature`; **Stage Manager** still requires **iPad mode**. **Добавить
+IPA/Deb** copies the chosen `.ipa` or `.deb` into the app's `guest-packages` folder; the guest-side installation
+of that shelf is not wired yet, and the screen says the package is kept by NarceOS, not that iOS has installed it.
 
 The set-up home is **NarceOS** too (the APK's label is NarceOS). It is a **Material You** screen: Android's dynamic
 tonal palette (`system_accent1_*`, `system_neutral*_*`), 28 dp tonal cards, pill buttons and tonal icon circles. The

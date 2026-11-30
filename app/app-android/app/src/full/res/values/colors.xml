@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- OneOS blue; OneOS Probe's icon is green (src/probe). -->
-    <color name="ic_launcher_background">#387AFF</color>
+    <color name="ic_launcher_background">#0B8F78</color>
 
     <!-- Redesign tokens (docs/app/redesign-2.md). Full edition only: OneOS
          Probe keeps the stock One UI look. Dark values in values-night. -->
