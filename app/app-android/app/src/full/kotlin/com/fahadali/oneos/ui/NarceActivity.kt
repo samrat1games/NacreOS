@@ -24,6 +24,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.fahadali.oneos.R
 import com.fahadali.oneos.core.model.NarceManager
 import com.fahadali.oneos.core.model.NarceUnlock
 import com.fahadali.oneos.core.model.OneiosChoices
