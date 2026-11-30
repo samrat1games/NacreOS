@@ -123,7 +123,7 @@ class LauncherActivity : AppCompatActivity() {
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(column, ScrollView.LayoutParams(-1, -2))
+        scroll.addView(column, FrameLayout.LayoutParams(-1, -2))
 
         column.addView(View(this), LinearLayout.LayoutParams(1, dp(86)))
 
@@ -250,7 +250,7 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun divider(card: LinearLayout) {
         card.addView(View(this).apply { setBackgroundColor(0x26FFFFFF) },
-            LinearLayout.LayoutParams(-1, Math.max(1, dp(0.5).toInt())))
+            LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2)))
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
