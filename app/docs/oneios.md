@@ -787,7 +787,11 @@ runtime with xnuhost is staged, this is where every switch ends.**
    app's cpuset, and `background` allows only the A520s, where xnuhost's cpu-pin cannot place a vCPU on the X4 or an A720;
    `oneios inner: cpuset ...` in `session/xnuhost.log`) and `oom_score_adj` 500, so that it, not One UI's daemons or the way back,
    is what the kernel ends when memory runs out:
-   `/data/runtime/<xnuhost> --session-abi 1 --mode takeover --runtime /data/runtime --image /data/image --data /data/data --session /data/session`.
+   `/data/runtime/<xnuhost> --session-abi 1 --mode takeover --ram auto --runtime /data/runtime --image /data/image --data /data/data --session /data/session`.
+   `--ram auto` (it wins over the image set's `ram=3200M`) takes the most RAM that fits **locked** beside the
+   session: on the 8 GiB tablet 3200 MiB did not fit, so the guest was unlocked, swapped 455 MiB out and frame
+   copies crawled. The runtime's clamp (0.1.44 and later) does the same for an image that names a size; an older
+   runtime still locks what fits when the command line asks for `auto`.
    If One UI's `/data` is still visible there, or `control` is writable there, it does not start.
    From 0.4.81 the shell that sets this namespace up writes a line to `session/xnuhost.log` before each step
    (`oneios inner: 08:12:21 making /data/runtime read-only`), and however it ends before xnuhost starts, its last

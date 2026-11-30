@@ -760,7 +760,11 @@ case "$MODE" in
         elif [ "$IPAD" = 1 ]; then
             echo "oneios inner: runtime has no --ipad-mode: the iPhone identity stays"
         fi
-        exec "/data/runtime/$R_XNUHOST" --session-abi $ABI --mode takeover $IPAD_ARG \
+        # --ram auto, not the image set's ram=3200M: on the 8 GiB tablet that size is more than fits
+        # beside the session, so the guest is not locked, swaps out, and frame copies crawl. What fits
+        # locked is the most iOS can hold without swapping (the owner's rule); the image's size is a
+        # default for hosts where it fits.
+        exec "/data/runtime/$R_XNUHOST" --session-abi $ABI --mode takeover $IPAD_ARG --ram auto \
             --runtime /data/runtime --image /data/image --data /data/data --session /data/session
         echo "oneios inner: could not exec xnuhost"
         exit 71
