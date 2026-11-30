@@ -44,6 +44,11 @@
             android:name=".session.AppUpdater$ResultReceiver"
             android:exported="false" />
         <activity android:name=".ui.GuestRuntimeActivity" android:exported="false" />
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:label="Настройки"
+            android:parentActivityName=".ui.LauncherActivity" />
         <!-- NarceOS: the Material You restore-style home of iOS (iPhone 11, any .ipsw; Start iOS, Choose IPSW, optional SEP, Features, Root mode). -->
         <activity android:name=".ui.NarceActivity" android:exported="false" android:label="NarceOS"
             android:parentActivityName=".ui.SystemsActivity" />

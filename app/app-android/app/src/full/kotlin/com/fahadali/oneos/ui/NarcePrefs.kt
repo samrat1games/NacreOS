@@ -14,6 +14,8 @@ object NarcePrefs {
     private const val LEGACY_KEY_SAP_KEY = "sap_key"
     private const val LEGACY_KEY_SAP_FILE_PATH = "sap_file_path"
     private const val LEGACY_KEY_SAP_FILE_NAME = "sap_file_name"
+    private const val KEY_LANGUAGE = "language"
+    private const val KEY_THEME = "theme"
 
     fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(NarceUnlock.PREF_FILE, Context.MODE_PRIVATE)
 
@@ -76,6 +78,16 @@ object NarcePrefs {
     fun clearManager(p: SharedPreferences) {
         p.edit().remove(NarceManager.KEY_ID).remove(NarceManager.KEY_PATH).remove(NarceManager.KEY_NAME).apply()
     }
+
+    /** "ru" (the default) or "en": the app's own screens read it too. */
+    fun language(p: SharedPreferences): String = if (p.getString(KEY_LANGUAGE, "ru") == "en") "en" else "ru"
+
+    fun setLanguage(p: SharedPreferences, tag: String) = p.edit().putString(KEY_LANGUAGE, if (tag == "en") "en" else "ru").apply()
+
+    /** "dark" (the Dopamine home's own look), "light" or "system". */
+    fun theme(p: SharedPreferences): String = p.getString(KEY_THEME, "dark") ?: "dark"
+
+    fun setTheme(p: SharedPreferences, theme: String) = p.edit().putString(KEY_THEME, theme).apply()
 
     fun tempRoot(p: SharedPreferences): Boolean = p.getBoolean(NarceUnlock.KEY_TEMP_ROOT, false)
 
