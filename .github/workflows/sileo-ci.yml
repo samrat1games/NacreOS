@@ -57,6 +57,7 @@ jobs:
           bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang"
           export CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++"
+          export AR_aarch64_linux_android="$bin/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
           cargo build --locked --release -p oneios-tool --target aarch64-linux-android
           "$bin/llvm-strip" target/aarch64-linux-android/release/oneios-tool
