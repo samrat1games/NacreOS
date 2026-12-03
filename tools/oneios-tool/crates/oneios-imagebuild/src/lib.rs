@@ -174,7 +174,17 @@ impl Tweak {
     /// `.../camera` where they are there, and the checkout's `userland/config`.
     pub fn from_repo(repo: &str) -> Tweak {
         let at = |rel: &str| Some(format!("{}/{rel}", repo.trim_end_matches('/'))).filter(|p| Path::new(p).is_dir());
-        Tweak { helpers: at("out/userland/helpers"), metal_plugin: at("out/userland/NativeAdrenoMetal.bundle"), camera_plugin: at("out/userland/camera"), scale: None, config: at("userland/config"), args: Vec::new() }
+        let file = |rel: &str| Some(format!("{}/{rel}", repo.trim_end_matches('/'))).filter(|p| Path::new(p).is_file());
+        let mut args = Vec::new();
+        if let Some(deb) = file("inputs/stores/sileo.deb") {
+            args.extend(["--sileo-deb".to_string(), deb]);
+            if let Some(bootstrap) = file("inputs/stores/sileo-bootstrap.tar.zst") {
+                args.extend(["--sileo-bootstrap".to_string(), bootstrap]);
+            } else if let Some(libs) = at("inputs/stores/sileo-libs") {
+                args.extend(["--sileo-libs".to_string(), libs]);
+            }
+        }
+        Tweak { helpers: at("out/userland/helpers"), metal_plugin: at("out/userland/NativeAdrenoMetal.bundle"), camera_plugin: at("out/userland/camera"), scale: None, config: at("userland/config"), args }
     }
 }
 
@@ -553,7 +563,12 @@ pub fn build(args: &Args, space: Space) -> R<Built> {
             }
         };
         let hash_lists = (images + kernel) / (1 << 20) * 32 + (1 << 20);
-        fetch + plains + seed + copies + kernel + hash_lists
+        // Sileo can add up to 128 MiB per archive to both the Data tree and the packed seed. Account for it
+        // before the build starts, including arguments sent through the phone's make-image request.
+        let has = |name: &str| args.tweaks && args.tweak.args.iter().any(|a| a == name || a.strip_prefix(name).is_some_and(|tail| tail.starts_with('=')));
+        let sileo = if has("--sileo-deb") { 256 << 20 } else { 0 };
+        let bootstrap = if has("--sileo-bootstrap") { 256 << 20 } else { 0 };
+        fetch + plains + seed + copies + kernel + hash_lists + sileo + bootstrap
     };
     space(Path::new(&args.out), need).map_err(|text| refused("space", text))?;
 
@@ -1108,6 +1123,22 @@ mod tests {
         assert_eq!(unquote("'ios-27.0.1-24A446-iPhone18,2'"), "ios-27.0.1-24A446-iPhone18,2");
         assert_eq!(unquote("'it'\\''s'"), "it's");
         assert_eq!(unquote(r#"'it'"'"'s x'"#), "it's x");
+    }
+
+    #[test]
+    fn repository_sileo_inputs_reach_the_image_hook() {
+        let dir = std::env::temp_dir().join(format!("oneios-imagebuild-sileo-{}", std::process::id()));
+        let stores = dir.join("inputs/stores");
+        std::fs::create_dir_all(&stores).unwrap();
+        let repo = dir.to_str().unwrap();
+        assert!(Tweak::from_repo(repo).args.is_empty());
+        std::fs::write(stores.join("sileo.deb"), b"fixture").unwrap();
+        let args = Tweak::from_repo(repo).args;
+        assert_eq!(args, ["--sileo-deb", stores.join("sileo.deb").to_str().unwrap()]);
+        std::fs::write(stores.join("sileo-bootstrap.tar.zst"), b"fixture").unwrap();
+        let args = Tweak::from_repo(repo).args;
+        assert_eq!(args, ["--sileo-deb", stores.join("sileo.deb").to_str().unwrap(), "--sileo-bootstrap", stores.join("sileo-bootstrap.tar.zst").to_str().unwrap()]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

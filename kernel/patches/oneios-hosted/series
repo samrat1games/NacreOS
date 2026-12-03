@@ -320,6 +320,8 @@
 # woken by an IPI: made runnable -> IPI sent -> taken -> running), `0081:` (interrupts and IPIs by path, the mean time of
 # a dispatch) and `syscalls:` (calls back to their own thread against calls that blocked). README.md, "0081".
 0081-irq-host-calls-rpc-stats.patch
+# Optional Sileo app view from the Data seed, followed by a LaunchServices cache check; a missing source is a no-op.
+0082-sileo-app-view.patch
 # fix-widget-kill-loop (2026-11-15): no numbered patch, no XNU source changed: in the storage archive (storage/,
 # 0004-README.md) OneiOSHostedDisk accepts xnuhost's VIRTIO_BLK_F_LATE_FLUSH (bit 23, OneiOS's own) and waits for a
 # flush asleep (IOSleep(1) between looks, 60 s before a reset): the Data store's fdatasync runs on xnuhost's flush

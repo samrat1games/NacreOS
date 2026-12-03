@@ -19,6 +19,7 @@ pub mod launchd;
 pub mod macho;
 pub mod plist;
 pub mod shlex;
+pub mod sileo;
 pub mod tree;
 pub mod tweaks;
 

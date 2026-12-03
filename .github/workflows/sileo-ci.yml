@@ -1,0 +1,70 @@
+name: Sileo integration checks
+
+on:
+  push:
+    branches: ['codex/sileo-ci-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/oneios-tool
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install stable Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Fetch public test fixtures and verify their hashes
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sileo"
+          curl -fsSL --retry 3 https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm.deb -o "$RUNNER_TEMP/sileo/sileo.deb"
+          curl -fsSL --retry 3 https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm64.tar.zst -o "$RUNNER_TEMP/sileo/bootstrap.tar.zst"
+          echo "85f4d93ce78d2a84b776abf91adcbdac41746e751aa3506daaceddabfbf38599  $RUNNER_TEMP/sileo/sileo.deb" | sha256sum -c -
+          echo "8354c3aa1ecdad8ebc47d9a76dfca6f830a2b757278068bd33b98bf1d638a9cb  $RUNNER_TEMP/sileo/bootstrap.tar.zst" | sha256sum -c -
+      - name: Test image tweaks and bootstrap parsing
+        env:
+          ONEIOS_TEST_SILEO_DEB: ${{ runner.temp }}/sileo/sileo.deb
+          ONEIOS_TEST_SILEO_BOOTSTRAP: ${{ runner.temp }}/sileo/bootstrap.tar.zst
+        run: cargo test --locked -p oneios-tweaks
+      - name: Test image build input routing
+        run: cargo test --locked -p oneios-imagebuild
+
+  android-tool:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Prepare Android NDK and Rust target
+        run: |
+          set -euo pipefail
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
+          "$sdkmanager" --install 'ndk;28.2.13676358'
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+      - name: Build the Android oneios-tool
+        working-directory: tools/oneios-tool
+        run: |
+          set -euo pipefail
+          bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang"
+          export CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+          cargo build --locked --release -p oneios-tool --target aarch64-linux-android
+          "$bin/llvm-strip" target/aarch64-linux-android/release/oneios-tool
+          sha256sum target/aarch64-linux-android/release/oneios-tool > target/aarch64-linux-android/release/oneios-tool.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sileo-oneios-tool-android-arm64
+          path: |
+            tools/oneios-tool/target/aarch64-linux-android/release/oneios-tool
+            tools/oneios-tool/target/aarch64-linux-android/release/oneios-tool.sha256
+          retention-days: 14

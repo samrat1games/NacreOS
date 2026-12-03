@@ -81,10 +81,24 @@ impl Hook {
         let os_image = env("ONEIOS_OS_IMAGE").filter(|s| !s.is_empty()).map(PathBuf::from);
         let os_root = if os_image.is_some() { env("ONEIOS_OS_ROOT").map(PathBuf::from).unwrap_or_default() } else { need("ONEIOS_OS_ROOT")? };
         let given = |k: &str, default: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from).or_else(|| repo.map(|r| r.join(default)));
-        let args = match env("ONEIOS_ROOTTWEAK_ARGS") {
+        let mut args = Vec::new();
+        // The owner's package stays outside git and releases. An explicitly named missing file is an error;
+        // an absent default leaves the image unchanged.
+        let sileo = env("ONEIOS_SILEO_DEB").filter(|s| !s.is_empty()).map(PathBuf::from)
+            .or_else(|| repo.map(|r| r.join("inputs/stores/sileo.deb")).filter(|p| is_file(p)));
+        if let Some(path) = sileo {
+            args.extend(["--sileo-deb".to_string(), path_text(&path)]);
+            let bootstrap = env("ONEIOS_SILEO_BOOTSTRAP").filter(|s| !s.is_empty()).map(PathBuf::from)
+                .or_else(|| repo.map(|r| r.join("inputs/stores/sileo-bootstrap.tar.zst")).filter(|p| is_file(p)));
+            if let Some(path) = bootstrap { args.extend(["--sileo-bootstrap".to_string(), path_text(&path)]); }
+            let libs = env("ONEIOS_SILEO_LIBS").filter(|s| !s.is_empty()).map(PathBuf::from)
+                .or_else(|| repo.map(|r| r.join("inputs/stores/sileo-libs")).filter(|p| is_dir(p)));
+            if let Some(path) = libs { args.extend(["--sileo-libs".to_string(), path_text(&path)]); }
+        }
+        args.extend(match env("ONEIOS_ROOTTWEAK_ARGS") {
             Some(text) => crate::shlex::split(&text).map_err(|e| Refused(format!("ONEIOS_ROOTTWEAK_ARGS: {e}")))?,
             None => Vec::new(),
-        };
+        });
         Ok(Hook {
             os_root,
             os_image,

@@ -320,6 +320,40 @@ kills arm64 platform binaries at exec (ownervisor `build.py`). A debug shell (dr
 `helpers/README.md` says where to take one (`external/ownervisor`, `external/applebox`, droidvm
 `ipados27/scripts/add-ownervisor-data.py`).
 
+### Sileo package staging (in progress)
+
+The Rust image hook automatically stages `inputs/stores/sileo.deb` when present, or the file named by
+`ONEIOS_SILEO_DEB`. It also accepts `ONEIOS_ROOTTWEAK_ARGS='--sileo-deb /absolute/path/sileo.deb'`; the direct
+`oneios-tool image tweaks apply` command accepts `--sileo-deb FILE`. It checks the Debian archive, stages the
+Sileo.app files under `/private/var/oneios/sileo/Applications`, and adds Mach-O CDHashes to owner trust. It parses
+the existing signatures; it does not independently verify their cryptographic validity.
+If `inputs/stores/sileo-libs` exists (or `ONEIOS_SILEO_LIBS` points to a directory), the hook additionally stages
+`liblzma.5.dylib` and `libzstd.1.dylib` in `/private/var/jb/usr/lib`, an rpath in the supplied Sileo executable,
+and adds their CDHashes to owner trust. No rootless bootstrap marker is written. Both files must be signed arm64
+Mach-O files; their guest loading and compatibility are unverified. Direct `apply` uses `--sileo-libs DIR`.
+The local inputs were extracted from Procursus's 2020 rootful `iphoneos-arm64/1500/bootstrap.tar.zst`
+(SHA-256 `a57694ac8f7f0ba4000879d511df39856626a2eee26c2972567990a85eed4b91`), from
+`usr/local/lib/liblzma.5.dylib` and `usr/lib/libzstd.1.4.5.dylib` respectively. The bootstrap was downloaded over
+HTTPS but its publisher signature was not independently verified. These are old libraries, not a validated or
+complete package bootstrap; the user's inputs and bootstrap are not included in git or releases.
+If `inputs/stores/sileo-bootstrap.tar.zst` is present (or `ONEIOS_SILEO_BOOTSTRAP` names it), the hook imports the
+official Procursus iOS 16+ rootless bootstrap to `/private/var/jb` instead. Direct `apply` uses `--sileo-bootstrap
+FILE`. The importer requires SHA-256 `8354c3aa1ecdad8ebc47d9a76dfca6f830a2b757278068bd33b98bf1d638a9cb`
+([Procursus bootstrap, 1900](https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm64.tar.zst)), checks
+paths and signed Mach-O records, adds their hashes to the owner trust module and preserves archive ownership, modes,
+and links. It refuses to overwrite an existing `jb` tree and does not execute maintainer scripts. The archive was
+downloaded over HTTPS; its publisher signature has not been independently verified. Sileo 2.5.1 detects its
+`.procursus_strapped` marker and uses `/var/jb` paths; it is still unknown whether this rootful Sileo build can use
+the rootless bootstrap, whether its arm64 platform binaries and privilege requests work on this iOS 27 guest, or how
+newly installed code becomes trusted. Do not treat the staged bootstrap as a verified installation.
+It does not run the package's scripts. Hosted kernel patch 0082 adds an application view and rechecks the LaunchServices
+cache, but the mount, registration, APT/dpkg bootstrap and installation have not been tested in a running guest. The image
+report calls Sileo `off` until those steps work. Never treat `--store sileo`,
+which currently records a choice, as installation.
+
+Adding the package changes the Data seed. The current hosted kernel treats a different seed hash as a new Data
+store and starts it over; back up existing guest data before using a rebuilt image with Sileo.
+
 ### 7.1 The Metal plug-in
 
 Built by `userland/metal/build.sh` on macOS (Xcode) or Linux (`docs/gpu.md` section 7 has the pieces, the pins, what

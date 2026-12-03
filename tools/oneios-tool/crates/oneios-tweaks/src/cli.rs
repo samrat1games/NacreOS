@@ -64,6 +64,15 @@ pub struct ApplyArgs {
     /// an installer for the image: trollstore, sileo, zebra (repeatable; two at most, Sileo and Zebra not together)
     #[arg(long = "store", value_name = "NAME")]
     pub store: Vec<String>,
+    /// stage a supplied Sileo Debian package in the Data seed
+    #[arg(long = "sileo-deb", value_name = "FILE")]
+    pub sileo_deb: Option<PathBuf>,
+    /// folder containing Sileo's signed liblzma.5.dylib and libzstd.1.dylib
+    #[arg(long = "sileo-libs", value_name = "DIR")]
+    pub sileo_libs: Option<PathBuf>,
+    /// a rootless Procursus bootstrap archive for Sileo
+    #[arg(long = "sileo-bootstrap", value_name = "FILE")]
+    pub sileo_bootstrap: Option<PathBuf>,
     /// the build number, where SystemVersion.plist has none
     #[arg(long)]
     pub build: Option<String>,
@@ -142,6 +151,9 @@ impl ApplyArgs {
                 metal_plugin_unchecked: self.metal_plugin_unchecked,
                 metal_clients: self.metal_client.clone(),
                 appos: self.appos.clone(),
+                sileo_deb: self.sileo_deb.clone(),
+                sileo_libs: self.sileo_libs.clone(),
+                sileo_bootstrap: self.sileo_bootstrap.clone(),
                 no_prefs: PREF_GROUPS.iter().zip(flags).filter(|(_, on)| *on).map(|(g, _)| g.to_string()).collect(),
                 lighter_visuals: self.lighter_visuals,
                 plain_keybag: self.plain_keybag,

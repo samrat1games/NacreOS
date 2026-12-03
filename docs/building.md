@@ -70,6 +70,17 @@ scripts/image/verify.sh out/image/OneiOS_iOS27.0.1_24A446_iPhone18-2.tar.zst
 `userland/image-hook`, which `--python-hook` runs instead; `--no-hook` builds without the root tweaks;
 `tools/oneios-tool/README.md` "image tweaks"). Format: [image-format.md](image-format.md).
 
+When present, `inputs/stores/sileo.deb` and `inputs/stores/sileo-bootstrap.tar.zst` are staged by the Rust hook;
+`ONEIOS_SILEO_DEB` and `ONEIOS_SILEO_BOOTSTRAP` override the paths. These files are private local inputs, not release
+artifacts. The Python hook does not stage them. The integration remains unverified in a guest; changing the Data seed
+can erase an existing guest Data store. See [userland.md](userland.md) before building or switching images.
+The in-process `oneios-tool image build --repo DIR` also finds these inputs under that checkout. Its preflight reserves
+up to 256 MiB each for the Sileo package and bootstrap when their tweak arguments are present. The phone's `make-image`
+has no checkout by default: its caller must provide the input paths in `tweak_args`; selecting `--store sileo` alone
+only records a choice and does not supply the archives.
+The `Sileo integration checks` GitHub Actions workflow tests the public Sileo 2.5.1 and pinned Procursus archives,
+then builds an Android arm64 `oneios-tool` artifact. It does not build an iOS image or publish a release.
+
 **The same in one process, without bash, apfs-fuse or Python: `oneios-tool image build`** (2026-11-21; it is what
 the NarceOS app's Make iOS image runs on the phone, `serve`'s `make-image`). It fetches the members (unless
 `--no-fetch`), reads `/private/var` with the tool's own APFS reader, prelinks a hosted `xnu.macho` with Apple's

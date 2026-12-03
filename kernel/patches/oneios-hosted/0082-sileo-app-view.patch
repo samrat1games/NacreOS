@@ -1,0 +1,24 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -1,5 +1,20 @@
+ 	if (!error) native_gpu_addon_prepare(p, scratch);
++#if XNU_HOSTED
++	/* This optional application view is independent of the GPU addon switch.
++	 * Recheck LaunchServices after mounting so an older database is rebuilt. */
++	if (!error) {
++		static const char source[] = "/private/var/oneios/sileo/Applications";
++		static const char point[] = "/Applications";
++		volatile int stage = 0, status = -1;
++		native_gpu_addon_mount(p, scratch, 0xa00, source, sizeof(source), point, sizeof(point),
++		    "/Applications/Preferences.app/Info.plist", "/Applications/Sileo.app/Info.plist", &stage, &status);
++		if (stage == 5 && status == 0)
++			native_ls_store_drop(p, scratch);
++		if (status != ENOENT || stage != 1)
++			printf("oneios-sileo: application view stage %d, status %d\n", stage, status);
++	}
++#endif
+ #if XNU_HOSTED
+ 	if (!error) {
+ 		extern void oneios_hosted_amdgpu_probe(proc_t, user_addr_t);
+ 		oneios_hosted_amdgpu_probe(p, scratch);

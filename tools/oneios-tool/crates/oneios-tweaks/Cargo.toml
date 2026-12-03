@@ -24,3 +24,6 @@ roxmltree = "0.20"
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "preserve_order"] }
 # boot-check's launchd.log lines (roottweak/bootcheck.py)
 regex = "1"
+tar = { version = "0.4", default-features = false }
+lzma-rs = "0.3"
+ruzstd = "0.8"

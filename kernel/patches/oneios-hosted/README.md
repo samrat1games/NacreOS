@@ -186,6 +186,11 @@ boot: below).
 
 ## 0034-syscall-failures.patch and 0035-staged-apps-on.patch (lead, 2026-11-11)
 
+Hosted 0082 adds an optional read-only union of `/private/var/oneios/sileo/Applications` over `/Applications`
+followed by another LaunchServices cache check. A missing source does nothing. A present source logs `oneios-sileo` with
+the mount stage and status. This patch has not been built or booted on a phone; mounting the app does not provide
+the package manager's APT/dpkg bootstrap or guarantee that Sileo launches.
+
 Found on the phone: SpringBoard reached the Home Screen with an empty Dock and no icon, the App Library was empty,
 and on unlock SpringBoard died in an assertion of FrontBoardServices, `Invalid condition not satisfying:
 processIdentity` (`+[FBSSceneClientIdentity identityForProcessIdentity:]` with nil, called from SpringBoard's scene

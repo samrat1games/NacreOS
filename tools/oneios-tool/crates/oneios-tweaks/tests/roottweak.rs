@@ -776,6 +776,87 @@ fn env_of<'a>(map: &'a HashMap<&str, String>) -> impl Fn(&str) -> Option<String>
 }
 
 #[test]
+fn sileo_is_staged_and_its_executable_is_trusted() {
+    use std::io::Cursor;
+    fn archive(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
+        let mut tar = tar::Builder::new(Vec::new());
+        for (path, content, mode) in files {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(content.len() as u64);
+            header.set_mode(*mode);
+            header.set_cksum();
+            tar.append_data(&mut header, path, *content).unwrap();
+        }
+        let bytes = tar.into_inner().unwrap();
+        let mut out = Vec::new();
+        lzma_rs::xz_compress(&mut Cursor::new(bytes), &mut out).unwrap();
+        out
+    }
+    fn member(out: &mut Vec<u8>, name: &str, bytes: &[u8]) {
+        let h = format!("{:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n", format!("{name}/"), 0, 0, 0, "100644", bytes.len());
+        assert_eq!(h.len(), 60);
+        out.extend_from_slice(h.as_bytes());
+        out.extend_from_slice(bytes);
+        if bytes.len() % 2 != 0 { out.push(b'\n'); }
+    }
+    let (binary, hash) = signed("org.coolstar.SileoStore");
+    let control = archive(&[("control", b"Package: org.coolstar.sileo\n", 0o644)]);
+    let data = archive(&[("Applications/Sileo.app/Info.plist", b"plist", 0o644), ("Applications/Sileo.app/Sileo", &binary, 0o755)]);
+    let mut deb = b"!<arch>\n".to_vec();
+    member(&mut deb, "debian-binary", b"2.0\n");
+    member(&mut deb, "control.tar.xz", &control);
+    member(&mut deb, "data.tar.xz", &data);
+    let mut c = Case::new("sileo-stage");
+    let package = c.top.join("sileo.deb");
+    fs::write(&package, deb).unwrap();
+    let libs = c.top.join("libs");
+    let (lzma, lzma_hash) = signed("liblzma.5.dylib");
+    let (zstd, zstd_hash) = signed("libzstd.1.dylib");
+    put(&libs.join("liblzma.5.dylib"), &lzma);
+    put(&libs.join("libzstd.1.dylib"), &zstd);
+    c.apply(&["--sileo-deb", package.to_str().unwrap(), "--sileo-libs", libs.to_str().unwrap()]);
+    let app = c.data.join("oneios/sileo/Applications/Sileo.app");
+    assert_eq!(fs::read(app.join("Sileo")).unwrap(), binary);
+    assert_eq!(fs::metadata(app.join("Sileo")).unwrap().permissions().mode() & 0o777, 0o755);
+    let trust = c.read("owner-trust.json");
+    assert!(strs(trust.get("cdhashes").unwrap()).contains(&hash));
+    assert!(strs(trust.get("cdhashes").unwrap()).contains(&lzma_hash));
+    assert!(strs(trust.get("cdhashes").unwrap()).contains(&zstd_hash));
+    assert_eq!(fs::read(c.data.join("jb/usr/lib/liblzma.5.dylib")).unwrap(), lzma);
+    assert_eq!(fs::read(c.data.join("jb/usr/lib/libzstd.1.dylib")).unwrap(), zstd);
+    assert!(!c.data.join("jb/.procursus_strapped").exists());
+    assert!(fs::read_to_string(c.out.join("report.txt")).unwrap().contains("APT bootstrap is not implemented"));
+}
+
+#[test]
+fn hook_picks_the_owners_sileo_package_and_honours_override() {
+    let c = Case::new("sileo-hook");
+    let repo = c.top.join("repo");
+    let package = repo.join("inputs/stores/sileo.deb");
+    put(&package, b"package placeholder");
+    let mut env = HashMap::new();
+    env.insert("ONEIOS_HOOK_API", "1".to_string());
+    env.insert("ONEIOS_OS_ROOT", c.root.to_string_lossy().into_owned());
+    env.insert("ONEIOS_DATA", c.data.to_string_lossy().into_owned());
+    env.insert("ONEIOS_OVERLAY", c.top.join("overlay").to_string_lossy().into_owned());
+    let h = hook::Hook::from_env(&env_of(&env), Some(&repo)).unwrap();
+    assert_eq!(h.args, vec!["--sileo-deb", package.to_str().unwrap()]);
+    let libs = repo.join("inputs/stores/sileo-libs");
+    fs::create_dir(&libs).unwrap();
+    let h = hook::Hook::from_env(&env_of(&env), Some(&repo)).unwrap();
+    assert_eq!(h.args, vec!["--sileo-deb", package.to_str().unwrap(), "--sileo-libs", libs.to_str().unwrap()]);
+    let bootstrap = repo.join("inputs/stores/sileo-bootstrap.tar.zst");
+    put(&bootstrap, b"bootstrap placeholder");
+    let h = hook::Hook::from_env(&env_of(&env), Some(&repo)).unwrap();
+    assert_eq!(h.args, vec!["--sileo-deb", package.to_str().unwrap(), "--sileo-bootstrap", bootstrap.to_str().unwrap(), "--sileo-libs", libs.to_str().unwrap()]);
+    env.insert("ONEIOS_SILEO_DEB", "/explicit/sileo.deb".to_string());
+    env.insert("ONEIOS_SILEO_LIBS", "/explicit/libs".to_string());
+    env.insert("ONEIOS_SILEO_BOOTSTRAP", "/explicit/bootstrap".to_string());
+    let h = hook::Hook::from_env(&env_of(&env), Some(&repo)).unwrap();
+    assert_eq!(h.args, vec!["--sileo-deb", "/explicit/sileo.deb", "--sileo-bootstrap", "/explicit/bootstrap", "--sileo-libs", "/explicit/libs"]);
+}
+
+#[test]
 fn hook_the_image_hook_speaks_api_1() {
     let c = Case::new("hook");
     let (overlay, owners, info) = (c.top.join("overlay"), c.top.join("owners.tsv"), c.top.join("info.json"));

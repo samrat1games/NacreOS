@@ -1470,12 +1470,15 @@ dependencies = [
  "anyhow",
  "clap",
  "libc",
+ "lzma-rs",
  "oneios-common",
  "oneios-image",
  "regex",
  "roxmltree",
+ "ruzstd",
  "sha1",
  "sha2 0.10.9",
+ "tar",
  "toml",
 ]
 

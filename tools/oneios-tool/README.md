@@ -3038,6 +3038,13 @@ The images, the trust files and `kernel.kc` are the inputs, the same on both sid
 placed (2 CDHashes). The OS volume read from `os.img` (`ONEIOS_OS_IMAGE`) instead of apfs-fuse's mount: the same
 seed (`27ec4e10...` again), owner rules, summary, report and overlay.
 
+Sileo staging is a Rust-only addition: the hook uses `inputs/stores/sileo.deb` and optionally
+`inputs/stores/sileo-bootstrap.tar.zst`, or `ONEIOS_SILEO_DEB` / `ONEIOS_SILEO_BOOTSTRAP`; direct `apply` takes
+`--sileo-deb` / `--sileo-bootstrap`. The archive is pinned and unpacked into the Data seed without running its scripts.
+This is not yet a verified working installation; `docs/userland.md` describes the trust, storage, and launch limits.
+`image build --repo DIR` also discovers the two files there; `serve`'s `make-image` can pass the same flags through
+`tweak_args` when the caller supplies accessible paths. `--store sileo` by itself records only a choice.
+
 Tests: `cargo test -p oneios-tweaks`: the 38 cases of `userland/tests/test_roottweak.py` (`tests/roottweak.rs`, each
 named after the case it ports, on a Rust port of `fakeroot.py`) and 5 unit tests (plistlib's bytes, dates, base64,
 shlex); `tests/serve.rs` `tweaks_writes_what_the_hook_command_writes` (the request's files are the command's, byte for byte;

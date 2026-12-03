@@ -43,6 +43,9 @@ pub struct Options {
     pub metal_plugin_unchecked: bool,
     pub metal_clients: Vec<String>,
     pub appos: Option<PathBuf>,
+    pub sileo_deb: Option<PathBuf>,
+    pub sileo_libs: Option<PathBuf>,
+    pub sileo_bootstrap: Option<PathBuf>,
     /// the preference groups left out (--no-setup ...)
     pub no_prefs: Vec<String>,
     pub lighter_visuals: bool,

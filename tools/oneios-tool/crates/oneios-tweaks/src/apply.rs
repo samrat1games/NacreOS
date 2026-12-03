@@ -49,6 +49,9 @@ pub struct Applied {
 
 pub fn apply(a: &Apply) -> Result<Applied> {
     job::step("tweaks");
+    if (a.options.sileo_libs.is_some() || a.options.sileo_bootstrap.is_some()) && a.options.sileo_deb.is_none() {
+        bail!(Refused("--sileo-libs and --sileo-bootstrap require --sileo-deb".into()));
+    }
     let layout = if a.rw { "rw" } else { "sealed" };
     let mut m = Manifest::default();
     let root = match &a.root_image {
@@ -95,6 +98,13 @@ pub fn apply(a: &Apply) -> Result<Applied> {
         job::check()?;
         cx.set_tweak(name);
         tweak(&mut cx)?;
+    }
+    if let Some(path) = a.options.sileo_deb.as_deref() {
+        cx.set_tweak("sileo");
+        if let Some(bootstrap) = a.options.sileo_bootstrap.as_deref() {
+            crate::sileo::stage_bootstrap(&mut cx, bootstrap)?;
+        }
+        crate::sileo::stage(&mut cx, path, if a.options.sileo_bootstrap.is_some() { None } else { a.options.sileo_libs.as_deref() })?;
     }
 
     let lines: Vec<String> = cx
