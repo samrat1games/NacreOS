@@ -3042,8 +3042,10 @@ Sileo staging is a Rust-only addition: the hook uses `inputs/stores/sileo.deb` a
 `inputs/stores/sileo-bootstrap.tar.zst`, or `ONEIOS_SILEO_DEB` / `ONEIOS_SILEO_BOOTSTRAP`; direct `apply` takes
 `--sileo-deb` / `--sileo-bootstrap`. The archive is pinned and unpacked into the Data seed without running its scripts.
 This is not yet a verified working installation; `docs/userland.md` describes the trust, storage, and launch limits.
-`image build --repo DIR` also discovers the two files there; `serve`'s `make-image` can pass the same flags through
-`tweak_args` when the caller supplies accessible paths. `--store sileo` by itself records only a choice.
+`image build --repo DIR` also discovers the two files there. When `image build` or `serve`'s `make-image` sees
+`--store sileo` or `--sileo-deb` in `tweak_args`, it fetches any missing package and rootless bootstrap from their
+pinned HTTPS URLs and verifies their lengths and SHA-256 hashes; explicit `--sileo-bootstrap` or `--sileo-libs`
+suppresses the bootstrap fetch. Direct `image tweaks apply --store sileo` only records a choice.
 
 Tests: `cargo test -p oneios-tweaks`: the 38 cases of `userland/tests/test_roottweak.py` (`tests/roottweak.rs`, each
 named after the case it ports, on a Rust port of `fakeroot.py`) and 5 unit tests (plistlib's bytes, dates, base64,

@@ -289,6 +289,37 @@ fn between() -> R<()> {
     Ok(())
 }
 
+const SILEO_URL: &str = "https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm.deb";
+const SILEO_SHA256: &str = "85f4d93ce78d2a84b776abf91adcbdac41746e751aa3506daaceddabfbf38599";
+const BOOTSTRAP_URL: &str = "https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm64.tar.zst";
+const BOOTSTRAP_SHA256: &str = "8354c3aa1ecdad8ebc47d9a76dfca6f830a2b757278068bd33b98bf1d638a9cb";
+
+fn has_tweak_arg(args: &[String], name: &str) -> bool {
+    args.iter().any(|a| a == name || a.strip_prefix(name).is_some_and(|tail| tail.starts_with('=')))
+}
+
+fn requests_sileo(args: &[String]) -> bool {
+    has_tweak_arg(args, "--sileo-deb") || args.iter().any(|a| a == "--store=sileo") ||
+        args.windows(2).any(|w| w[0] == "--store" && w[1] == "sileo")
+}
+
+/// Fetch only fixed, hash-pinned public inputs. The transfer writes a part; never expose it under its final name
+/// until both size and digest have been checked. Work/build is cleaned by the existing build undo on failure.
+fn fetch_sileo_input(url: &str, dest: &Path, size: u64, sha256: &str) -> R<()> {
+    let out = dest.to_str().ok_or_else(|| failed("Sileo input path is not UTF-8"))?;
+    let begin = |actual: u64| -> Result<(), String> {
+        if actual != size { return Err(format!("Sileo input has {actual} bytes, expected {size}")); }
+        Ok(())
+    };
+    oneios_image::transfer::download(url, out, 2, oneios_image::transfer::CHUNK, None, &begin, &|line| println!("{line}"))
+        .map_err(|e| match job::stop_reason() { Some(stop) => Stop::Stopped(stop), None => Stop::Fetch(e) })?;
+    let part = format!("{out}.part");
+    let got = oneios_image::sha256_of(&part).map_err(image)?;
+    if got != sha256 { return Err(refused("mismatch", format!("Sileo input SHA-256 {got} does not match the pinned value"))); }
+    std::fs::rename(&part, dest).map_err(|e| io(dest, e))?;
+    Ok(())
+}
+
 /// `oneios-tool image ARGS...` run in this process (build.sh starts it): what it printed, or the step's failure
 /// with the tool's own reason.
 fn image_cmd(args: &[&str]) -> R<String> {
@@ -565,9 +596,10 @@ pub fn build(args: &Args, space: Space) -> R<Built> {
         let hash_lists = (images + kernel) / (1 << 20) * 32 + (1 << 20);
         // Sileo can add up to 128 MiB per archive to both the Data tree and the packed seed. Account for it
         // before the build starts, including arguments sent through the phone's make-image request.
-        let has = |name: &str| args.tweaks && args.tweak.args.iter().any(|a| a == name || a.strip_prefix(name).is_some_and(|tail| tail.starts_with('=')));
-        let sileo = if has("--sileo-deb") { 256 << 20 } else { 0 };
-        let bootstrap = if has("--sileo-bootstrap") { 256 << 20 } else { 0 };
+        let selected = args.tweaks && requests_sileo(&args.tweak.args);
+        let sileo = if selected { 256 << 20 } else { 0 };
+        // The default bootstrap may also need its 20 MiB download while the unpacked tree and seed coexist.
+        let bootstrap = if selected { 280 << 20 } else { 0 };
         fetch + plains + seed + copies + kernel + hash_lists + sileo + bootstrap
     };
     space(Path::new(&args.out), need).map_err(|text| refused("space", text))?;
@@ -666,6 +698,21 @@ pub fn build(args: &Args, space: Space) -> R<Built> {
         // summary; the OS volume read from its image, as nothing is mounted
         println!("running the root tweaks (oneios-tweaks)");
         let t = &args.tweak;
+        let mut tweak_args = t.args.clone();
+        if requests_sileo(&tweak_args) {
+            if !has_tweak_arg(&tweak_args, "--sileo-deb") {
+                let deb = work.join("sileo.deb");
+                println!("downloading the pinned Sileo 2.5.1 package");
+                fetch_sileo_input(SILEO_URL, &deb, 2_906_812, SILEO_SHA256)?;
+                tweak_args.extend(["--sileo-deb".to_string(), deb.to_string_lossy().into_owned()]);
+            }
+            if !has_tweak_arg(&tweak_args, "--sileo-bootstrap") && !has_tweak_arg(&tweak_args, "--sileo-libs") {
+                let bootstrap = work.join("sileo-bootstrap.tar.zst");
+                println!("downloading the pinned Procursus rootless bootstrap");
+                fetch_sileo_input(BOOTSTRAP_URL, &bootstrap, 20_772_810, BOOTSTRAP_SHA256)?;
+                tweak_args.extend(["--sileo-bootstrap".to_string(), bootstrap.to_string_lossy().into_owned()]);
+            }
+        }
         let hook = oneios_tweaks::Hook {
             os_root: PathBuf::new(),
             os_image: Some(os.clone()),
@@ -677,7 +724,7 @@ pub fn build(args: &Args, space: Space) -> R<Built> {
             camera_plugin: t.camera_plugin.clone().map(PathBuf::from),
             scale: t.scale.clone(),
             config: t.config.clone().map(PathBuf::from),
-            args: t.args.clone(),
+            args: tweak_args,
             owners: Some(owners.clone()),
             info: Some(work.join("hook-info.json")),
         };
@@ -1138,6 +1185,26 @@ mod tests {
         std::fs::write(stores.join("sileo-bootstrap.tar.zst"), b"fixture").unwrap();
         let args = Tweak::from_repo(repo).args;
         assert_eq!(args, ["--sileo-deb", stores.join("sileo.deb").to_str().unwrap(), "--sileo-bootstrap", stores.join("sileo-bootstrap.tar.zst").to_str().unwrap()]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn sileo_selection_and_checked_download() {
+        let v = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(requests_sileo(&v(&["--store", "sileo"])));
+        assert!(requests_sileo(&v(&["--store=sileo"])));
+        assert!(requests_sileo(&v(&["--sileo-deb=/tmp/sileo.deb"])));
+        assert!(!requests_sileo(&v(&["--store", "zebra"])));
+        let dir = std::env::temp_dir().join(format!("oneios-sileo-download-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("source");
+        let out = dir.join("verified");
+        std::fs::write(&source, b"abc").unwrap();
+        fetch_sileo_input(source.to_str().unwrap(), &out, 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"abc");
+        let refused = dir.join("refused");
+        assert!(fetch_sileo_input(source.to_str().unwrap(), &refused, 3, &"0".repeat(64)).is_err());
+        assert!(!refused.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

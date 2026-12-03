@@ -348,8 +348,8 @@ the rootless bootstrap, whether its arm64 platform binaries and privilege reques
 newly installed code becomes trusted. Do not treat the staged bootstrap as a verified installation.
 It does not run the package's scripts. Hosted kernel patch 0082 adds an application view and rechecks the LaunchServices
 cache, but the mount, registration, APT/dpkg bootstrap and installation have not been tested in a running guest. The image
-report calls Sileo `off` until those steps work. Never treat `--store sileo`,
-which currently records a choice, as installation.
+report calls Sileo `off` until those steps work. Direct `image tweaks apply --store sileo` only records a choice;
+`image build` and `serve make-image` resolve that choice to hash-pinned Sileo and bootstrap downloads.
 
 Adding the package changes the Data seed. The current hosted kernel treats a different seed hash as a new Data
 store and starts it over; back up existing guest data before using a rebuilt image with Sileo.

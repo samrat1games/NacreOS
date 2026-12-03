@@ -210,7 +210,7 @@ class NarceActivity : AppCompatActivity() {
                 render()
             })
         }
-        footer("The packages are not downloaded for you: choose the .deb or .ipa you already have.")
+        footer("Sileo downloads when the image is built. For other managers, choose a .deb or .ipa you already have.")
     }
 
     /** Everything that is not one of the three home actions. */

@@ -34,7 +34,7 @@ class NarceManagerTest {
             NarceManager.summary(null, null, null),
         )
         assertEquals(
-            "Sileo · choose its .deb file",
+            "Sileo · downloaded when building the image",
             NarceManager.summary("sileo", null, null),
         )
         assertEquals(

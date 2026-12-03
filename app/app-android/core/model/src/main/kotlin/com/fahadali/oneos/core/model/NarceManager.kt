@@ -30,7 +30,7 @@ object NarceManager {
     /** The manager row's second line: what is chosen, and whether its file is there. */
     fun summary(id: String?, path: String?, name: String?): String {
         val item = item(id) ?: return "Not set: Sileo, Filza, TrollStore Helper or NewTerm 3"
-        if (path.isNullOrBlank()) return "${item.title} · choose its ${item.suffix} file"
+        if (path.isNullOrBlank()) return if (item == Item.SILEO) "Sileo · downloaded when building the image" else "${item.title} · choose its ${item.suffix} file"
         return "${item.title} · ${name?.takeIf { it.isNotBlank() } ?: path.substringAfterLast('/')}"
     }
 

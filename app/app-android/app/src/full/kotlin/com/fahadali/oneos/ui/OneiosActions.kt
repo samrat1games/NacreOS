@@ -171,8 +171,12 @@ internal object OneiosActions {
         val d = AlertDialog.Builder(a).setTitle(R.string.oneios_make_image).setMessage(text)
             .setPositiveButton(R.string.oneios_make_image_start) { _, _ ->
                 // NarceOS's choices (Features, installers, own IPSW) are read from their preferences at the start.
-                OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), np.getStringSet("stores", emptySet()).orEmpty())
-                OneiosChoices.sileoDebPath = NarcePrefs.managerPath(np).takeIf { NarcePrefs.manager(np) == com.fahadali.oneos.core.model.NarceManager.Item.SILEO }
+                val manager = NarcePrefs.manager(np)
+                val chosenStores = np.getStringSet("stores", emptySet()).orEmpty()
+                val stores = if (manager == com.fahadali.oneos.core.model.NarceManager.Item.SILEO)
+                    OneiosChoices.toggleStore(chosenStores, "sileo", true) else chosenStores
+                OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), stores)
+                OneiosChoices.sileoDebPath = NarcePrefs.managerPath(np).takeIf { manager == com.fahadali.oneos.core.model.NarceManager.Item.SILEO }
                 OneiosChoices.ipswPath = inputs.ipswPath
                 OneiosChoices.narce = inputs
                 OneiosToolActivity.start(a, OneiosToolJob.Flow.MAKE_IMAGE)

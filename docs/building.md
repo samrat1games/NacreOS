@@ -75,9 +75,11 @@ When present, `inputs/stores/sileo.deb` and `inputs/stores/sileo-bootstrap.tar.z
 artifacts. The Python hook does not stage them. The integration remains unverified in a guest; changing the Data seed
 can erase an existing guest Data store. See [userland.md](userland.md) before building or switching images.
 The in-process `oneios-tool image build --repo DIR` also finds these inputs under that checkout. Its preflight reserves
-up to 256 MiB each for the Sileo package and bootstrap when their tweak arguments are present. The phone's `make-image`
-has no checkout by default. The app passes a selected Sileo `.deb` in `tweak_args`, but does not yet supply a bootstrap;
-selecting `--store sileo` alone only records a choice and supplies no archive.
+up to 256 MiB for Sileo and 280 MiB for its bootstrap when selected. The phone's `make-image` has no checkout by
+default: selecting Sileo makes it download the pinned Sileo 2.5.1 package and Procursus bootstrap over HTTPS, check
+their lengths and SHA-256 hashes, and stage them. A chosen `.deb` replaces the download of Sileo itself; explicit
+`--sileo-bootstrap` or `--sileo-libs` replaces the bootstrap download. The Python hook and direct `image tweaks`
+do not fetch these inputs. Guest startup and installation remain unverified.
 The `Sileo integration checks` GitHub Actions workflow tests the public Sileo 2.5.1 and pinned Procursus archives,
 builds an Android arm64 `oneios-tool`, and separately builds the debug APK. These are separate artifacts: the APK does
 not contain the newly built tool. The workflow does not build an iOS image or publish a release.
