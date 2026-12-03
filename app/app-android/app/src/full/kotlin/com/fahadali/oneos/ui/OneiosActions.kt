@@ -172,6 +172,7 @@ internal object OneiosActions {
             .setPositiveButton(R.string.oneios_make_image_start) { _, _ ->
                 // NarceOS's choices (Features, installers, own IPSW) are read from their preferences at the start.
                 OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), np.getStringSet("stores", emptySet()).orEmpty())
+                OneiosChoices.sileoDebPath = NarcePrefs.managerPath(np).takeIf { NarcePrefs.manager(np) == com.fahadali.oneos.core.model.NarceManager.Item.SILEO }
                 OneiosChoices.ipswPath = inputs.ipswPath
                 OneiosChoices.narce = inputs
                 OneiosToolActivity.start(a, OneiosToolJob.Flow.MAKE_IMAGE)

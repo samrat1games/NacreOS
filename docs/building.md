@@ -76,10 +76,11 @@ artifacts. The Python hook does not stage them. The integration remains unverifi
 can erase an existing guest Data store. See [userland.md](userland.md) before building or switching images.
 The in-process `oneios-tool image build --repo DIR` also finds these inputs under that checkout. Its preflight reserves
 up to 256 MiB each for the Sileo package and bootstrap when their tweak arguments are present. The phone's `make-image`
-has no checkout by default: its caller must provide the input paths in `tweak_args`; selecting `--store sileo` alone
-only records a choice and does not supply the archives.
+has no checkout by default. The app passes a selected Sileo `.deb` in `tweak_args`, but does not yet supply a bootstrap;
+selecting `--store sileo` alone only records a choice and supplies no archive.
 The `Sileo integration checks` GitHub Actions workflow tests the public Sileo 2.5.1 and pinned Procursus archives,
-then builds an Android arm64 `oneios-tool` artifact. It does not build an iOS image or publish a release.
+builds an Android arm64 `oneios-tool`, and separately builds the debug APK. These are separate artifacts: the APK does
+not contain the newly built tool. The workflow does not build an iOS image or publish a release.
 
 **The same in one process, without bash, apfs-fuse or Python: `oneios-tool image build`** (2026-11-21; it is what
 the NarceOS app's Make iOS image runs on the phone, `serve`'s `make-image`). It fetches the members (unless

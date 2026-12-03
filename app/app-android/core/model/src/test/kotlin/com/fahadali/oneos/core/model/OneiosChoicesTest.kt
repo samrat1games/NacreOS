@@ -40,6 +40,13 @@ class OneiosChoicesTest {
         assertTrue(OneiosChoices.Selection().tweakArgs().isEmpty())
     }
 
+    @Test fun selectedSileoFileIsPassedAsAnArgument() {
+        val selection = OneiosChoices.Selection(features = setOf("ipad"))
+        assertEquals(listOf("--feature", "ipad", "--sileo-deb", "/sdcard/Download/Sileo file.deb"),
+            selection.tweakArgs("/sdcard/Download/Sileo file.deb"))
+        assertEquals(listOf("--feature", "ipad"), selection.tweakArgs())
+    }
+
     @Test fun ipswPathOfSharedStorageOnly() {
         assertEquals("/sdcard/Download/a b.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa%20b.ipsw"))
         assertEquals("/sdcard/Download/x.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary:Download/x.ipsw"))

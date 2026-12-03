@@ -406,7 +406,8 @@ the phone": why there and not in the APK). The fork runs it for one flow at a ti
   tried, the tweaks turn off launchd jobs the guest is known to need off): for tests only, the app should not send
   it. Optional keys the app need not send: `profile` (default: the runtime's `lib/profiles/` when it holds one),
   `xnu`, `kb`, `kernelcache`, `kc`, `no_kernel`, `fetch`, `source`, `keep_work`, and the tweaks' `helpers`,
-  `metal_plugin`, `camera_plugin`, `scale`, `tweaks_config`, `tweak_args`.
+  `metal_plugin`, `camera_plugin`, `scale`, `tweaks_config`, `tweak_args`. The app passes a selected Sileo `.deb`
+  as `--sileo-deb PATH` in `tweak_args`; it does not yet supply the bootstrap.
 - Make iOS image (fork `7e34fa4`, not run on a phone; no PC needed): root's `status`; when the staged runtime has no
   kernel (or is a placeholder), the latest release's runtime is staged first (as Get the runtime; nothing is
   downloaded when the latest is the staged version); root's `kbinput` ×12; `begin image`; `tool work`. When `hello`'s

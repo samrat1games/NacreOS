@@ -504,6 +504,11 @@ plan (OneiOS's `docs/building.md` section 7) opens each one.
 
 ### Make iOS image (no PC)
 
+When Sileo is the selected manager and a `.deb` on shared storage was chosen, the app passes that path as
+`--sileo-deb` in `make-image`'s `tweak_args`. Other manager choices do not pass a Sileo path. This supplies a file
+to a runtime with the corresponding image tweak; the app does not yet supply the Procursus bootstrap. The path has
+not been tested on a phone.
+
 **A phone with only this APK makes the whole image set itself** (2026-11-21, against OneiOS main at `e5fbf8d`, whose
 `oneios-tool serve` has `make-image` and, since that day, the AEA decryption). Nothing of Apple's is in the APK or in
 a release: the phone downloads Apple's IPSW members from Apple and builds the set there. `OneiosMakeImage`

@@ -158,7 +158,7 @@ class OneiosMakeImage(
         // 5. The image set, made by the tool.
         if (io.stopped) return cancelled(OneiosTool.Cmd.MAKE_IMAGE)
         io.phase(Phase.BUILD)
-        val (cmd, keys) = OneiosTool.makeImageRequest(stage, com.fahadali.oneos.core.model.OneiosChoices.active.tweakArgs())
+        val (cmd, keys) = OneiosTool.makeImageRequest(stage, com.fahadali.oneos.core.model.OneiosChoices.active.tweakArgs(com.fahadali.oneos.core.model.OneiosChoices.sileoDebPath))
         val made = io.tool(cmd, keys)
         if (made.end != OneiosToolFlow.End.OK) {
             return Outcome.Stopped(cmd, made.end ?: OneiosToolFlow.End.LOST, made.code, made.text, made.spaceNeed, made.spaceFree)

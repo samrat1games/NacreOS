@@ -27,9 +27,10 @@ object OneiosChoices {
 
     data class Selection(val features: Set<String> = emptySet(), val stores: Set<String> = emptySet()) {
         /** The tool's `tweak_args`: features and installers in a fixed order, so the same choice is the same request. */
-        fun tweakArgs(): List<String> =
+        fun tweakArgs(sileoDebPath: String? = null): List<String> =
             Feature.entries.filter { it.id in features }.flatMap { listOf("--feature", it.id) } +
-                Store.entries.filter { it.id in stores }.flatMap { listOf("--store", it.id) }
+                Store.entries.filter { it.id in stores }.flatMap { listOf("--store", it.id) } +
+                (sileoDebPath?.let { listOf("--sileo-deb", it) } ?: emptyList())
     }
 
     /** The choice the next Make iOS image uses; the screens set it when they save, the app when it starts the build. */
@@ -39,6 +40,10 @@ object OneiosChoices {
     /** The owner's own IPSW as an absolute path root can read (the tool's `source`); null: the tool fetches from Apple. */
     @Volatile
     var ipswPath: String? = null
+
+    /** A user-selected Sileo .deb on storage that the root image builder can read. */
+    @Volatile
+    var sileoDebPath: String? = null
 
     /**
      * NarceOS's Restore files: the iPhone18,2 IPSW and the optional SEP key and SEP password file
