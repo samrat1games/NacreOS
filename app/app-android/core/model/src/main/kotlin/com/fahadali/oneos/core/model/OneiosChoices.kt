@@ -45,6 +45,11 @@ object OneiosChoices {
     @Volatile
     var sileoDebPath: String? = null
 
+    /** Sileo is the default when no manager or store was selected; an explicit Sileo manager wins over Zebra. */
+    fun storesForManager(stores: Set<String>, manager: NarceManager.Item?): Set<String> =
+        if (manager == NarceManager.Item.SILEO || (manager == null && stores.isEmpty()))
+            toggleStore(stores, "sileo", true) else stores
+
     /**
      * NarceOS's Restore files: the iPhone18,2 IPSW and the optional SEP key and SEP password file
      * ([NarceUnlock.Inputs]). The NarceOS screen fills it, and Make iOS image refuses to start until

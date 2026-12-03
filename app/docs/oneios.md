@@ -504,7 +504,8 @@ plan (OneiOS's `docs/building.md` section 7) opens each one.
 
 ### Make iOS image (no PC)
 
-When Sileo is the selected manager, the app requests `--store sileo` in `make-image`'s `tweak_args`; a `.deb` chosen
+When no manager or store is selected, Sileo is the default. When Sileo is the selected manager, the app requests
+`--store sileo` in `make-image`'s `tweak_args`, removing a conflicting Zebra choice; a `.deb` chosen
 on shared storage is additionally passed as `--sileo-deb`. A runtime with this image builder downloads the pinned
 package when none was chosen and the pinned Procursus bootstrap when none was supplied. Other manager choices do not
 pass a Sileo path. This flow has not been tested on a phone.

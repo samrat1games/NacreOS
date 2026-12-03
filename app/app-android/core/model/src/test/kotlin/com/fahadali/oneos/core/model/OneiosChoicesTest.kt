@@ -47,6 +47,13 @@ class OneiosChoicesTest {
         assertEquals(listOf("--feature", "ipad"), selection.tweakArgs())
     }
 
+    @Test fun sileoIsDefaultButExplicitOtherManagerIsRespected() {
+        assertEquals(setOf("sileo"), OneiosChoices.storesForManager(emptySet(), null))
+        assertEquals(setOf("zebra"), OneiosChoices.storesForManager(setOf("zebra"), null))
+        assertEquals(emptySet<String>(), OneiosChoices.storesForManager(emptySet(), NarceManager.Item.FILZA))
+        assertEquals(setOf("sileo", "trollstore"), OneiosChoices.storesForManager(setOf("zebra", "trollstore"), NarceManager.Item.SILEO))
+    }
+
     @Test fun ipswPathOfSharedStorageOnly() {
         assertEquals("/sdcard/Download/a b.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa%20b.ipsw"))
         assertEquals("/sdcard/Download/x.ipsw", OneiosChoices.pathOf("content://com.android.externalstorage.documents/document/primary:Download/x.ipsw"))

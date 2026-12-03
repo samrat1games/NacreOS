@@ -173,8 +173,7 @@ internal object OneiosActions {
                 // NarceOS's choices (Features, installers, own IPSW) are read from their preferences at the start.
                 val manager = NarcePrefs.manager(np)
                 val chosenStores = np.getStringSet("stores", emptySet()).orEmpty()
-                val stores = if (manager == com.fahadali.oneos.core.model.NarceManager.Item.SILEO)
-                    OneiosChoices.toggleStore(chosenStores, "sileo", true) else chosenStores
+                val stores = OneiosChoices.storesForManager(chosenStores, manager)
                 OneiosChoices.active = OneiosChoices.Selection(np.getStringSet("features", emptySet()).orEmpty(), stores)
                 OneiosChoices.sileoDebPath = NarcePrefs.managerPath(np).takeIf { manager == com.fahadali.oneos.core.model.NarceManager.Item.SILEO }
                 OneiosChoices.ipswPath = inputs.ipswPath

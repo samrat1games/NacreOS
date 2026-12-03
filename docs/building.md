@@ -76,7 +76,8 @@ artifacts. The Python hook does not stage them. The integration remains unverifi
 can erase an existing guest Data store. See [userland.md](userland.md) before building or switching images.
 The in-process `oneios-tool image build --repo DIR` also finds these inputs under that checkout. Its preflight reserves
 up to 256 MiB for Sileo and 280 MiB for its bootstrap when selected. The phone's `make-image` has no checkout by
-default: selecting Sileo makes it download the pinned Sileo 2.5.1 package and Procursus bootstrap over HTTPS, check
+default: Sileo is selected when no other manager or store was chosen. Selecting Sileo makes the builder download the
+pinned Sileo 2.5.1 package and Procursus bootstrap over HTTPS, check
 their lengths and SHA-256 hashes, and stage them. A chosen `.deb` replaces the download of Sileo itself; explicit
 `--sileo-bootstrap` or `--sileo-libs` replaces the bootstrap download. The Python hook and direct `image tweaks`
 do not fetch these inputs. Guest startup and installation remain unverified.
