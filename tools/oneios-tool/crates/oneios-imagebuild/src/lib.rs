@@ -1207,6 +1207,16 @@ mod tests {
         assert!(!refused.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn public_sileo_downloads_when_enabled() {
+        if std::env::var_os("ONEIOS_TEST_SILEO_HTTPS").is_none() { return; }
+        let dir = std::env::temp_dir().join(format!("oneios-sileo-https-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        fetch_sileo_input(SILEO_URL, &dir.join("sileo.deb"), 2_906_812, SILEO_SHA256).unwrap();
+        fetch_sileo_input(BOOTSTRAP_URL, &dir.join("bootstrap.tar.zst"), 20_772_810, BOOTSTRAP_SHA256).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 /// The most memory this process has held (getrusage's ru_maxrss: KiB on Linux and Android, bytes on macOS).

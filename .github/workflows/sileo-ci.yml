@@ -77,6 +77,8 @@ jobs:
           ONEIOS_TEST_SILEO_BOOTSTRAP: ${{ runner.temp }}/sileo/bootstrap.tar.zst
         run: cargo test --locked -p oneios-tweaks
       - name: Test image build input routing
+        env:
+          ONEIOS_TEST_SILEO_HTTPS: '1'
         run: cargo test --locked -p oneios-imagebuild
 
   android-tool:
