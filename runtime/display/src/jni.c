@@ -176,9 +176,11 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
   if (!hashing) fprintf(stderr, "oneios-display: no memory for the damage hashes: every direct frame is copied whole\n");
   bool mem_hashing = !xhd_damage_init(&mem_damage, f->width, f->height);
   if (!mem_hashing) fprintf(stderr, "oneios-display: no memory for the memfd damage hashes: every frame is copied whole\n");
-  uint8_t *last_bits = NULL;
-  int last_stride = 0;
   unsigned long frames = 0, direct_frames = 0, refused = 0, held_flushes = 0;
+  // A new geometry (the window made its buffers again: a display mode change, a layer re-created) starts them from
+  // nothing, as at boot: the next posts fill the whole buffer, so rotation after it never shows an older frame.
+  unsigned fresh_posts = 0;
+  uint32_t last_width = 0, last_height = 0, last_stride = 0, last_format = 0;
   bool announced = false, held = false;
   struct timespec hold_start;
   struct { unsigned long posted, direct, unchanged; long long lock_us, copy_us, copy_max, hash_us, rows, since, cpu; } st =
@@ -259,13 +261,26 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
     uint32_t height = (uint32_t)buffer.height < f->height ? (uint32_t)buffer.height : f->height;
     bool usable = buffer.width > 0 && buffer.height > 0 && buffer.stride >= buffer.width;
     int swap = buffer.format != FORMAT_BGRA_8888;
-    // A buffer the helper has not filled yet (the window rotates three or four): its other pixels are undefined, so
-    // the whole frame goes in. The same buffer takes only the changed tiles.
-    bool fresh = buffer.bits != last_bits || buffer.stride != last_stride;
-    // What to copy: the change the hash found (or xnuhost's damage when the frame cannot be hashed), and the whole
-    // frame for the first buffers and every buffer the window has not handed us before.
+    if (frames && (buffer.width != (int32_t)last_width || buffer.height != (int32_t)last_height ||
+                   buffer.stride != (int32_t)last_stride || buffer.format != (int32_t)last_format)) {
+      fprintf(stderr, "oneios-display: the window's buffers changed (%dx%d, stride %d, format %d %s): filling them whole for four posts\n",
+              buffer.width, buffer.height, buffer.stride, buffer.format, format_name(buffer.format));
+      fresh_posts = 4;
+    }
+    last_width = (uint32_t)buffer.width; last_height = (uint32_t)buffer.height;
+    last_stride = (uint32_t)buffer.stride; last_format = (uint32_t)buffer.format;
+    // lock may enlarge the dirty rectangle; its returned area must all be redrawn. Outside it the window preserves
+    // the previous post, including when it rotates to a different buffer. Comparing with the previous buffer pointer
+    // made normal rotation trigger a full-screen copy on virtually every frame.
     struct xhd_rect fill = want;
-    if (frames < 4 || fresh) fill = (struct xhd_rect){ 0, 0, f->width, f->height };
+    if (dirty.left >= 0 && dirty.top >= 0 && dirty.right > dirty.left && dirty.bottom > dirty.top) {
+      struct xhd_rect actual = { (uint32_t)dirty.left, (uint32_t)dirty.top,
+                                 (uint32_t)(dirty.right - dirty.left), (uint32_t)(dirty.bottom - dirty.top) };
+      xhd_rect_union(&fill, &actual);
+    } else {
+      fill = (struct xhd_rect){ 0, 0, f->width, f->height };
+    }
+    if (frames < 4 || fresh_posts) fill = (struct xhd_rect){ 0, 0, f->width, f->height };
     int direct_failed = 0;
     // The buffer's own format decides the copy (RGBA_8888 and RGBX_8888 are both R,G,B bytes).
     int layout = buffer.format == FORMAT_BGRA_8888 || buffer.format == FORMAT_RGBA_FP16 ? buffer.format : FORMAT_RGBX_8888;
@@ -303,13 +318,12 @@ JNIEXPORT jint JNICALL Java_OneiOSDisplay_nRun(JNIEnv *env, jclass type, jlong h
       result = -4;
       break;
     }
-    last_bits = buffer.bits;
-    last_stride = buffer.stride;
     if (direct->pending) {
       if (!direct_failed && !hashed && !pending.w) xhd_damage_commit(&damage);
       xhd_send_done(c->fd, direct->seq, direct_failed ? XHD_DONE_FAILED : 0);
       direct->pending = 0;
     }
+    if (fresh_posts) fresh_posts--;
     if (frames++ == 0) {
       char waited[96] = "";
       if (held) snprintf(waited, sizeof waited, "; held %.1f s for session/ready, %lu wakes for flushes not shown", seconds_since(&hold_start), held_flushes);

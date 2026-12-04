@@ -92,9 +92,13 @@ NDK's `ANativeWindow` on that `Surface`, from the mapped memfd straight into the
 - **Frames.** The memfd is the frame (the default): xnuhost copies the guest's flushed rectangles into its shared
   memfd, and the helper hashes that frame in four-tile rows (`xhd_frame_damage`) against what the last posted buffer
   showed. Only changed tiles are copied; a frame whose tiles are all unchanged is not locked or posted at all, so
-  surfaceflinger has nothing to compose. A frame's first four buffers, and every buffer the window has not handed
-  out before, are filled whole: the window's other buffers may still hold an older frame, so a small damage rectangle
-  alone would leave stale tiles. The layer's buffers are in the guest frame's own layout, so the copy is a `memcpy`:
+  surfaceflinger has nothing to compose. The first four posts fill the whole buffer, and so do the four after the
+  window's buffers change (a display mode or a re-created layer: they start from nothing). Thereafter the helper copies
+  the changed rectangle and any area added to it by `ANativeWindow_lock`; the window preserves pixels outside the
+  returned dirty rectangle across buffer rotation, so a rotating buffer no longer costs a whole frame. (Comparing each
+  buffer with the immediately preceding pointer did: normal rotation copied the whole frame on almost every post.) This
+  optimization has not yet been measured on a phone: the `display: 10 s: ... copy mean ...` line says whether the
+  copies got shorter. The layer's buffers are in the guest frame's own layout, so the copy is a `memcpy`:
   an 8-bit frame (hello format 1) goes into `RGBX_8888` buffers (format 2) when the phone offers them: the guest's
   X byte is not alpha, so the layer is marked opaque and SurfaceFlinger can take it as an overlay instead of
   blending it on the GPU every frame. With `--format bgra` (or no RGBX buffer) it goes into `BGRA_8888` (format 5);
