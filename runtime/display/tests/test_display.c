@@ -515,6 +515,32 @@ static int as_helper(const char *socket_path)
   return 7;
 }
 
+// The hash behind the damage: the bytes alone (the same in pieces as in one call), every pixel's B,G,R counted, its X
+// not, and a piece's place in the stream (at) kept.
+static void test_hash(void)
+{
+  enum { PIXELS = 80, BYTES = PIXELS * 4 };
+  static uint8_t p[BYTES], q[BYTES];
+  for (int i = 0; i < BYTES; i++) p[i] = (uint8_t)(i * 7 + 3);
+  memcpy(q, p, BYTES);
+  uint64_t one[4] = { 1, 2, 3, 4 }, pieces[4] = { 1, 2, 3, 4 }, x[4] = { 1, 2, 3, 4 };
+  xhd_hash_pixels(one, p, BYTES, 0);
+  CHECK(xhd_hash_pixels(pieces, p, 5 * 4, 0) == 5);                 // the same bytes in three pieces, the vector path
+  CHECK(xhd_hash_pixels(pieces, p + 5 * 4, 7 * 4, 5) == 12);        // in the middle of, and short of, a group of four
+  CHECK(xhd_hash_pixels(pieces, p + 12 * 4, BYTES - 12 * 4, 12) == PIXELS);
+  CHECK(!memcmp(one, pieces, sizeof one));
+  for (int px = 0; px < PIXELS; px++) {                              // any pixel's change is seen
+    uint64_t d[4] = { 1, 2, 3, 4 };
+    q[px * 4 + (px % 3)] ^= 0x11;
+    xhd_hash_pixels(d, q, BYTES, 0);
+    CHECK(memcmp(one, d, sizeof one));
+    q[px * 4 + (px % 3)] ^= 0x11;
+  }
+  for (int px = 0; px < PIXELS; px++) q[px * 4 + 3] = (uint8_t)(q[px * 4 + 3] ^ 0xa5);   // the X byte is not part of it
+  xhd_hash_pixels(x, q, BYTES, 0);
+  CHECK(!memcmp(one, x, sizeof one));
+}
+
 // The memfd path's damage: a changed tile, and the unchanged frame that posts nothing.
 static void test_frame_damage(void)
 {
@@ -557,6 +583,7 @@ int main(int argc, char **argv)
   test_panel_report();
   test_direct();
   test_frame_damage();
+  test_hash();
   test_hold_first(dir);
   test_protocol(dir);
   if (argc > 1) test_displayctl(argv[1], dir);

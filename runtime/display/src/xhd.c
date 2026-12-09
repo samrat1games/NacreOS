@@ -13,6 +13,9 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 static long long now_ms(void)
 {
@@ -274,15 +277,44 @@ int xhd_copy_direct(const struct xhd_direct *d, uint8_t *dst, size_t dst_stride,
 
 // ---- damage -----------------------------------------------------------------------------------
 // Four lanes by pixel index (`at`, the pixel's place in the stream), each a multiply-add over the pixel's B,G,R: a
-// function of the bytes and their order alone, however the stream is cut into pieces.
-uint64_t xhd_hash_pixels(uint64_t state[4], const uint8_t *p, size_t bytes, size_t at)
+// function of the bytes and their order alone, however the stream is cut into pieces. The lanes are 32-bit (the state
+// keeps the lanes' low halves): on arm64 four pixels go in one load and one multiply-add a round, which is a quarter of
+// the work the 64-bit lanes took over a 2.2 Mpx frame (the helper's whole-frame hash on every post), and a tile's value
+// combines the lanes with different multipliers, so a changed tile still has about 35 bits to collide with.
+static void hash_lane(uint32_t s[4], const uint8_t *p, size_t bytes, size_t *at)
 {
-  const uint64_t K = 0x9e3779b97f4a7c15ull;
-  for (size_t i = 0; i + 4 <= bytes; i += 4, at++) {
+  const uint32_t K = 0x9e3779b9u;
+  for (size_t i = 0; i + 4 <= bytes; i += 4, (*at)++) {
     uint32_t v;
     memcpy(&v, p + i, 4);
-    state[at & 3] = (state[at & 3] + (v & 0x00ffffffu) + 1) * K;
+    s[*at & 3] = (s[*at & 3] + (v & 0x00ffffffu) + 1) * K;
   }
+}
+
+uint64_t xhd_hash_pixels(uint64_t state[4], const uint8_t *p, size_t bytes, size_t at)
+{
+  const uint32_t K = 0x9e3779b9u;
+  uint32_t s[4] = { (uint32_t)state[0], (uint32_t)state[1], (uint32_t)state[2], (uint32_t)state[3] };
+  size_t i = 0;
+  // The pixels up to the next group of four belong to the lanes at & 3, 1, 2, 3.
+  for (; i + 4 <= bytes && (at & 3); i += 4, at++) {
+    uint32_t v;
+    memcpy(&v, p + i, 4);
+    s[at & 3] = (s[at & 3] + (v & 0x00ffffffu) + 1) * K;
+  }
+#if defined(__ARM_NEON)
+  {
+    const uint32x4_t k = vdupq_n_u32(K), one = vdupq_n_u32(1), mask = vdupq_n_u32(0x00ffffffu);
+    uint32x4_t v = vld1q_u32(s);
+    for (; i + 16 <= bytes; i += 16, at += 4) {
+      uint32x4_t px = vreinterpretq_u32_u8(vld1q_u8(p + i));
+      v = vmulq_u32(vaddq_u32(v, vaddq_u32(vandq_u32(px, mask), one)), k);
+    }
+    vst1q_u32(s, v);
+  }
+#endif
+  hash_lane(s, p + i, bytes - i, &at);
+  for (int k = 0; k < 4; k++) state[k] = s[k];
   return at;
 }
 
@@ -397,6 +429,23 @@ void xhd_fit(uint32_t sw, uint32_t sh, uint32_t dw, uint32_t dh, struct xhd_fit 
   fit->x = (dw - fit->w) / 2; fit->y = (dh - fit->h) / 2;
 }
 
+// B,G,R,X of the guest's frame into R,G,B,X (alpha 0xff), which is what a layer's RGBX_8888 buffer wants: every
+// pixel's three colour bytes reversed. On arm64 four pixels a load (a table lookup reverses all four at once); the
+// plain loop is one pixel a step. A full panel's frame is 18 MiB (8.8 at a capped 2.2 Mpx) and this ran on every post.
+static void xhd_swap_rows(uint8_t *d, const uint8_t *s, size_t bytes)
+{
+#if defined(__ARM_NEON)
+  static const uint8_t index[16] = { 2, 1, 0, 16, 6, 5, 4, 17, 10, 9, 8, 18, 14, 13, 12, 19 };  // 16 and up: 0
+  static const uint8_t alpha[16] = { 0, 0, 0, 0xff, 0, 0, 0, 0xff, 0, 0, 0, 0xff, 0, 0, 0, 0xff };
+  const uint8x16_t table = vld1q_u8(index), opaque = vld1q_u8(alpha);
+  size_t i = 0;
+  for (; i + 16 <= bytes; i += 16) vst1q_u8(d + i, vorrq_u8(vqtbl1q_u8(vld1q_u8(s + i), table), opaque));
+  for (; i + 4 <= bytes; i += 4) { d[i] = s[i + 2]; d[i + 1] = s[i + 1]; d[i + 2] = s[i]; d[i + 3] = 0xff; }
+#else
+  for (size_t i = 0; i + 4 <= bytes; i += 4) { d[i] = s[i + 2]; d[i + 1] = s[i + 1]; d[i + 2] = s[i]; d[i + 3] = 0xff; }
+#endif
+}
+
 int xhd_copy(uint8_t *dst, size_t dst_stride, int buffer, const uint8_t *src, size_t src_stride, uint32_t format, struct xhd_rect r)
 {
   unsigned in = xh_pixels_bpp(format), out = buffer == XHD_BUFFER_RGBA_FP16 ? 8 : buffer == XHD_BUFFER_BGRA_8888 || buffer == XHD_BUFFER_RGBX_8888 ? 4 : 0;
@@ -409,7 +458,7 @@ int xhd_copy(uint8_t *dst, size_t dst_stride, int buffer, const uint8_t *src, si
       else xh_pixels_rgba16f_to_8(d, s, r.w, buffer == XHD_BUFFER_RGBX_8888);
     } else if (buffer == XHD_BUFFER_BGRA_8888) memcpy(d, s, (size_t)r.w * 4);
     else if (buffer == XHD_BUFFER_RGBA_FP16) xh_pixels_bgrx8_to_rgba16f(d, s, r.w);
-    else for (uint32_t i = 0; i < r.w; i++, s += 4, d += 4) { d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = 0xff; }
+    else xhd_swap_rows(d, s, (size_t)r.w * 4);
   }
   return 0;
 }
